@@ -1651,6 +1651,14 @@ class ScoreEditor {
     _done();
   }
 
+  /// Kennung für Volti setzen (beim ersten Senden). Kein Schritt zum Rückgängigmachen, aber das Stück
+  /// gilt als geändert und wird gesichert.
+  void setVoltiId(String id) {
+    if (_score.voltiId == id) return;
+    _score.voltiId = id;
+    revision++;
+  }
+
   /// Alle von Hand verschobenen Zeilen zurück an ihren Platz.
   void clearSystemNudges() {
     if (!_score.masterBars.any((m) => m.nudges.containsKey('system'))) return;

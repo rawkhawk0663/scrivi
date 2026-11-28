@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'app/device_settings.dart';
 import 'app/error_log.dart';
 import 'app/l10n.dart';
+import 'app/single_instance.dart';
 import 'app/theme.dart';
 import 'app/touch_keyboard.dart';
 import 'app/updater.dart';
@@ -19,6 +21,11 @@ import 'features/start/start_screen.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Beim Start mitgegebene Datei (Doppelklick auf eine .scrivi-Datei, „In Scrivi bearbeiten“ aus Volti).
+  final initialFile = args.where((a) => ScoreFiles.isReadable(a) && File(a).existsSync()).firstOrNull;
+  // Läuft Scrivi schon, öffnet das laufende die Datei; dieser Start endet hier.
+  if (initialFile != null && await SingleInstance.handOver(initialFile)) exit(0);
+  unawaited(SingleInstance.listen());
   // Scrivis eigener Datenordner (Einstellungen, Fehlerprotokoll, Zuletzt geöffnet, Entwürfe).
   final support = (await getApplicationSupportDirectory()).path;
   // Fehler in eine Datei schreiben (Einstellungen → Über Scrivi → Fehlerprotokoll).
@@ -33,8 +40,6 @@ Future<void> main(List<String> args) async {
   // Zuletzt geöffnete Stücke und Entwürfe (wird im Hintergrund eingelesen).
   final recent = RecentFiles(support);
   recent.init();
-  // Beim Start mitgegebene Datei (Doppelklick auf eine .scrivi-Datei in Windows).
-  final initialFile = args.where((a) => ScoreFiles.isReadable(a) && File(a).existsSync()).firstOrNull;
   // Nach einem Update: alte, beiseitegeschobene Programmdateien wegräumen.
   Future<void>.delayed(const Duration(seconds: 5), Updater.cleanUp);
   runApp(ScriviApp(settings: settings, recent: recent, initialFile: initialFile));

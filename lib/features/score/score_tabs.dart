@@ -12,6 +12,9 @@ import 'score_screen.dart';
 class ScoreTabs extends StatefulWidget {
   const ScoreTabs({super.key, required this.path});
 
+  /// Die offenen Reiter (falls die Notenansicht offen ist): neue Dateien von aussen kommen hierher.
+  static void Function(String path)? openHere;
+
   /// Das zuerst geöffnete Stück.
   final String path;
 
@@ -34,6 +37,13 @@ class _ScoreTabsState extends State<ScoreTabs> {
   void initState() {
     super.initState();
     _tabs.add(_Tab(widget.path));
+    ScoreTabs.openHere = _openPath;
+  }
+
+  @override
+  void dispose() {
+    if (ScoreTabs.openHere == _openPath) ScoreTabs.openHere = null;
+    super.dispose();
   }
 
   /// Weiteres Stück wählen (Startseite als Auswahl) und als Reiter öffnen.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -9,6 +10,7 @@ import 'package:scrivi_core/scrivi_core.dart' as core;
 
 import '../../app/device_settings.dart';
 import '../../app/error_log.dart';
+import '../../app/single_instance.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/window_buttons.dart';
@@ -43,10 +45,26 @@ class _StartScreenState extends State<StartScreen> {
     super.initState();
     final f = widget.initialFile;
     if (f != null) WidgetsBinding.instance.addPostFrameCallback((_) => _open(f));
+    // Datei von einem weiteren Start (z. B. „In Scrivi bearbeiten“ aus Volti): in die offenen
+    // Reiter, sonst hier öffnen
+    if (!widget.pick) {
+      _requests = SingleInstance.requests.stream.listen((path) {
+        if (!mounted || !File(path).existsSync()) return;
+        final here = ScoreTabs.openHere;
+        if (here != null) {
+          here(path);
+        } else {
+          _open(path);
+        }
+      });
+    }
   }
+
+  StreamSubscription<String>? _requests;
 
   @override
   void dispose() {
+    _requests?.cancel();
     _search.dispose();
     super.dispose();
   }

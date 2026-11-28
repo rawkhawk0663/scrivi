@@ -54,6 +54,7 @@ class ScriviFormat {
     'reverb': s.reverb == Score.defaultReverb ? null : s.reverb,
     'master': s.masterVolume == 1 ? null : s.masterVolume,
     'chordStyle': s.chordStyle.isStandard ? null : s.chordStyle.toJson(),
+    'volti': s.voltiId,
     'nudges': _nudges(s.nudges),
     'page': s.pageSetup.isStandard ? null : s.pageSetup.toJson(),
     'masterBars': [for (final m in s.masterBars) _masterBar(m)],
@@ -281,6 +282,7 @@ class ScriviFormat {
       reverb: j['reverb'] is num ? (j['reverb'] as num).toDouble().clamp(0.0, 1.0) : Score.defaultReverb,
       masterVolume: j['master'] is num ? (j['master'] as num).toDouble().clamp(0.0, 1.0) : 1.0,
       chordStyle: ChordStyle.fromJson(j['chordStyle']),
+      voltiId: j['volti'] is String ? j['volti'] as String : null,
       nudges: {..._readNudges(j['nudges'])},
       pageSetup: PageSetup.fromJson(j['page']),
       tempos: [

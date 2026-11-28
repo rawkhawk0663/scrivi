@@ -3,6 +3,7 @@ import 'package:scrivi_core/scrivi_core.dart' as core;
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import '../../core/files/volti_link.dart';
 import 'tool_glyphs.g.dart';
 
 /// Was die Werkzeuge von der Notenansicht brauchen.
@@ -57,6 +58,9 @@ abstract class ToolHost {
 
   /// Ausgeben als PDF, MusicXML oder MIDI; Drucken.
   Future<void> exportPiece();
+
+  /// An Volti senden (Noten lesen); Volti kann das Stück danach wieder hier öffnen.
+  Future<void> sendToVolti();
   Future<void> printPiece();
   void copy();
   void cut();
@@ -1116,6 +1120,16 @@ final List<ToolDef> allTools = [
     shortcut: 'Strg+E',
     keywords: const ['pdf', 'musicxml', 'midi', 'xml', 'ausgeben', 'teilen', 'share', 'weitergeben'],
     run: (h) => h.exportPiece(),
+  ),
+  ToolDef(
+    id: 'volti',
+    group: ToolGroup.piece,
+    look: const IconLook(Icons.send_rounded),
+    de: 'An Volti senden',
+    en: 'Send to Volti',
+    keywords: const ['volti', 'senden', 'lesen', 'bibliothek', 'send', 'reader'],
+    enabled: (e) => VoltiLink.available,
+    run: (h) => h.sendToVolti(),
   ),
   ToolDef(
     id: 'print',

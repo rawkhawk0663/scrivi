@@ -32,8 +32,13 @@ class Score {
     this.chordStyle = ChordStyle.standard,
     Map<String, Nudge>? nudges,
     this.pageSetup = PageSetup.standard,
+    this.voltiId,
   }) : tempos = tempos ?? [],
        nudges = nudges ?? {};
+
+  /// Kennung in Volti (gesetzt beim ersten „An Volti senden“): Volti erkennt daran dasselbe Stück
+  /// wieder und ersetzt es beim nächsten Senden, statt ein neues anzulegen.
+  String? voltiId;
 
   /// Seite einrichten: Papier, Ränder, Notengrösse, Abstände.
   PageSetup pageSetup;
@@ -75,6 +80,7 @@ class Score {
     chordStyle: chordStyle,
     nudges: nudges,
     pageSetup: pageSetup,
+    voltiId: voltiId,
   );
 }
 

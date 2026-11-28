@@ -22,6 +22,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/files/recent_files.dart';
 import '../../core/files/score_files.dart';
+import '../../core/files/pdf_export.dart';
+import '../../core/files/volti_link.dart';
 import '../../widgets/visuals.dart';
 import '../settings/settings_screen.dart';
 
@@ -289,6 +291,96 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
   @override
   Future<void> exportPiece() async => _export?.show(context);
 
+  // ───────────────────────── Volti ─────────────────────────
+
+  Timer? _voltiTimer;
+
+  /// An Volti senden: als PDF (so, wie das Stück gerade zu sehen ist) mit Titel, Tonart, Tempo und
+  /// dem Verweis auf diese Datei. Ein Entwurf wird zuerst gespeichert (Volti braucht die Datei, um
+  /// „In Scrivi bearbeiten“ anzubieten). Danach geht jede gesicherte Änderung von selbst mit.
+  @override
+  Future<void> sendToVolti() async {
+    final e = _editor;
+    if (e == null || !VoltiLink.available) return;
+    if (_unsaved) {
+      await saveAs();
+      if (_unsaved || !mounted) return;
+    }
+    if (e.score.voltiId == null) {
+      e.setVoltiId(VoltiLink.newId());
+      _flushSave();
+      await _saving;
+    }
+    final ok = await _sendToVolti();
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? tr(
+                  'An Volti gesendet. Volti übernimmt das Stück beim nächsten Öffnen; jede Änderung hier geht von selbst mit.',
+                  'Sent to Volti. Volti takes the piece the next time it opens; every change here follows by itself.',
+                )
+              : tr('Senden an Volti ist fehlgeschlagen.', 'Sending to Volti failed.'),
+        ),
+        action: ok && Platform.isWindows
+            ? SnackBarAction(
+                label: tr('Volti öffnen', 'Open Volti'),
+                onPressed: () async {
+                  if (!await VoltiLink.openVolti()) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(tr('Volti wurde nicht gefunden.', 'Volti was not found.'))),
+                    );
+                  }
+                },
+              )
+            : null,
+      ),
+    );
+  }
+
+  /// Das Stück (wie gerade zu sehen, aber als Seiten) in den Eingang von Volti legen.
+  Future<bool> _sendToVolti() async {
+    final score = _editor?.score;
+    final id = score?.voltiId;
+    if (score == null || id == null || _unsaved) return false;
+    try {
+      final o = _layoutOptions;
+      final opts = core.LayoutOptions(
+        showTab: o.showTab,
+        showNotation: o.showNotation,
+        germanNoteNames: o.germanNoteNames,
+        transposed: o.transposed,
+      );
+      final pages = _fullScore && score.tracks.length > 1
+          ? core.ScoreEngraver(score, options: opts, measurer: FlutterTextMeasurer()).layout().pages
+          : core.Engraver(score, trackIndex: _track, options: opts, measurer: FlutterTextMeasurer()).layout().pages;
+      final mb = score.masterBars.isEmpty ? null : score.masterBars.first;
+      await VoltiLink.send(
+        id: id,
+        pdf: await PdfExport.build(pages, title: score.info.title),
+        title: score.info.title.trim().isNotEmpty ? score.info.title.trim() : p.basenameWithoutExtension(_path),
+        artist: score.info.artist.trim(),
+        key: mb == null ? '' : keyName(mb.key),
+        tempo: score.initialTempo?.bpm,
+        beats: mb?.time.beats,
+        source: _path,
+      );
+      return true;
+    } catch (err, st) {
+      ErrorLog.record(err, st, where: 'An Volti senden');
+      return false;
+    }
+  }
+
+  /// Nach dem Sichern eines Stücks, das schon in Volti liegt: kurz warten, dann die neue Fassung senden.
+  void _scheduleVoltiUpdate() {
+    if (_editor?.score.voltiId == null || !VoltiLink.available) return;
+    _voltiTimer?.cancel();
+    _voltiTimer = Timer(const Duration(seconds: 4), _sendToVolti);
+  }
+
   /// Drucken über das PDF-Programm des Systems.
   @override
   Future<void> printPiece() async => _export?.print(context);
@@ -476,6 +568,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
         } else {
           await ScoreFiles.writeScrivi(_path, score);
           await _recent?.touch(_path, score);
+          _scheduleVoltiUpdate();
         }
         _savedRevision = rev;
         if (mounted) setState(() {});
@@ -704,6 +797,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
           exportPiece,
         ),
         item(tr('Drucken …', 'Print …'), Icons.print_outlined, tr('Strg+P', 'Ctrl+P'), printPiece),
+        if (VoltiLink.available) item(tr('An Volti senden', 'Send to Volti'), Icons.send_rounded, null, sendToVolti),
         const Divider(height: 1),
         item(tr('Angaben zum Stück …', 'Piece information …'), Icons.info_outline_rounded, null, editTitle),
         item(tr('Seite einrichten …', 'Page setup …'), Icons.description_outlined, null, editPageSetup),
