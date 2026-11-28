@@ -242,7 +242,8 @@ class Synth {
     final canLoop = looping && le > ls + 4 && le <= end && ls >= start;
     final vel = _vel(n);
     // Anschlag → Lautstärke (wie üblich quadratisch), Abschwächung der Zone
-    var amp = math.pow(vel / 127, 2).toDouble() * math.pow(10, -r.attenuation * 0.4 / 20).toDouble();
+    // ×1,3: der sanftere Grundanschlag (mf 0,58) soll weicher, aber kaum leiser klingen
+    var amp = math.pow(vel / 127, 2).toDouble() * math.pow(10, -r.attenuation * 0.4 / 20).toDouble() * 1.3;
     if (n.legato) amp *= 0.7;
     if (dead) amp *= 0.8;
     if (harmonic) amp *= 0.35;
@@ -277,7 +278,8 @@ class Synth {
     var x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
     final decay = r.decayFor(n.midi);
     final sustain = r.sustainDb;
-    final delay = r.delay, attack = r.attack, hold = r.hold;
+    // Mindestens 5 ms Einsatz: kein harter Knack am Tonanfang (ausser beim Schlagzeug)
+    final delay = r.delay, attack = drums ? r.attack : math.max(r.attack, 0.005), hold = r.hold;
     final ratio = s.rate / rate;
     var pos = start.toDouble();
     var step = 1.0;

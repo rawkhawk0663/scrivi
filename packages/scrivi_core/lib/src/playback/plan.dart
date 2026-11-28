@@ -390,17 +390,21 @@ class PlaybackPlan {
 
   static const _graceSeconds = 0.06;
 
+  /// Anschlag pro Dynamik (Wunsch des Besitzers: insgesamt sanfter, auch mf klingt nicht hart).
   static double _velocity(Dynamic? d) => switch (d) {
-    Dynamic.pppp => 0.25,
-    Dynamic.ppp => 0.32,
-    Dynamic.pp => 0.4,
-    Dynamic.p => 0.5,
-    Dynamic.mp => 0.62,
-    Dynamic.mf || null => 0.74,
-    Dynamic.f => 0.86,
-    Dynamic.ff => 0.94,
-    Dynamic.fff || Dynamic.ffff => 1.0,
+    Dynamic.pppp => 0.2,
+    Dynamic.ppp => 0.26,
+    Dynamic.pp => 0.32,
+    Dynamic.p => 0.4,
+    Dynamic.mp => 0.5,
+    Dynamic.mf || null => defaultVelocity,
+    Dynamic.f => 0.68,
+    Dynamic.ff => 0.76,
+    Dynamic.fff || Dynamic.ffff => 0.85,
   };
+
+  /// Anschlag ohne Dynamik-Angabe (mf).
+  static const defaultVelocity = 0.58;
 
   /// Klingende Tonhöhe eines Flageoletts: natürlicher Oberton nach dem Bund.
   static int _harmonicMidi(Note n) {
@@ -425,7 +429,7 @@ class PlaybackPlan {
     final sounding = <String, PlayNote>{};
     final lastOnString = <int, PlayNote>{};
     final slides = <PlayNote>[];
-    var velocity = 0.74;
+    var velocity = defaultVelocity;
     // Haltepedal (aus der ersten Stimme): Zeiten, in denen es getreten ist
     final pedalSpans = <(double, double)>[];
     double? pedalDown;

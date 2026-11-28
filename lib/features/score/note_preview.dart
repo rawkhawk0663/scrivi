@@ -29,7 +29,7 @@ class NotePreview {
         // Akkord leicht gebrochen, wie angeschlagen
         final notes = [
           for (var i = 0; i < midis.length; i++)
-            core.PlayNote(start: i * 0.012, duration: 0.9, midi: midis[i], velocity: 0.75),
+            core.PlayNote(start: i * 0.012, duration: 0.9, midi: midis[i], velocity: 0.6),
         ];
         final pcm = core.Synth.renderTrack(
           core.PlayTrack(track.index, track.track, notes),
