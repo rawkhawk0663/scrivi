@@ -183,7 +183,7 @@ Bildern und Tonaufnahmen. Gut lesbar, gut zu sichern, versioniert.
 | App | Verbindung |
 |---|---|
 | **Volti** | „An Volti senden“: PDF (und später das Scrivi-Stück selbst) landet in Voltis Bibliothek, mit Tempo und Taktart in den Infos. Später zeigt Volti Scrivi-Stücke direkt an, mit Klang und mitlaufender Markierung. Gemeinsame Bausteine: Metronom, Stimmgerät, Tonerkennung, Dropbox-Abgleich. |
-| **Suona** | Scrivi als Werkzeug für Lehrpersonen: Lieder für die Akkord-Tour und Lehrpläne schreiben und an Suona geben. Gemeinsame Bausteine: Notensystem, Griffbrett, Notennamen (H/B), gezupfte Saite. |
+| **Suona** | ✅ (28. November 2026: „An Suona senden“, Lieder für die Akkord-Tour und Lehrpläne aus der Melodie) Scrivi als Werkzeug für Lehrpersonen: Lieder für die Akkord-Tour und Lehrpläne schreiben und an Suona geben. Gemeinsame Bausteine: Notensystem, Griffbrett, Notennamen (H/B), gezupfte Saite. |
 | **Conti** | Keine inhaltliche Verbindung. Gemeinsam sind Gestaltung, Updater, Sicherungen und Dropbox-Abgleich. |
 
 **Gemeinsamer Code:** Heute hat jede App ihre eigene Kopie von l10n, Theme, Updater,

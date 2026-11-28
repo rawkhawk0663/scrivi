@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/files/recent_files.dart';
 import '../../core/files/score_files.dart';
 import '../../core/files/pdf_export.dart';
+import '../../core/files/suona_link.dart';
 import '../../core/files/volti_link.dart';
 import '../../widgets/visuals.dart';
 import '../settings/settings_screen.dart';
@@ -376,6 +377,35 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       ErrorLog.record(err, st, where: 'An Volti senden');
       return false;
     }
+  }
+
+  /// An Suona senden: das Lied dieser Spur (Akkorde pro Takt, Melodie) in den Eingang von Suona.
+  /// Suona übernimmt es im Lehrerbereich mit „Aus Scrivi übernehmen“.
+  Future<void> sendToSuona() async {
+    final e = _editor;
+    if (e == null || !SuonaLink.available) return;
+    final messenger = ScaffoldMessenger.of(context);
+    var ok = true;
+    try {
+      final pkg = core.SuonaExport.build(e.score, _track, id: SuonaLink.idFor(_path));
+      if (pkg['title'] == '') pkg['title'] = p.basenameWithoutExtension(_path);
+      await SuonaLink.send(pkg);
+    } catch (err, st) {
+      ErrorLog.record(err, st, where: 'An Suona senden');
+      ok = false;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? tr(
+                  'An Suona gesendet. In Suona: Lehrerbereich → Lehrpläne → „Aus Scrivi übernehmen“.',
+                  'Sent to Suona. In Suona: teacher area → Curricula → “Take over from Scrivi”.',
+                )
+              : tr('Senden an Suona ist fehlgeschlagen.', 'Sending to Suona failed.'),
+        ),
+      ),
+    );
   }
 
   /// Nach dem Sichern eines Stücks, das schon in Volti liegt: kurz warten, dann die neue Fassung senden.
@@ -859,6 +889,13 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
         ),
         item(tr('Drucken …', 'Print …'), Icons.print_outlined, tr('Strg+P', 'Ctrl+P'), printPiece),
         if (VoltiLink.available) item(tr('An Volti senden', 'Send to Volti'), Icons.send_rounded, null, sendToVolti),
+        if (SuonaLink.available)
+          item(
+            tr('An Suona senden (Lied für den Unterricht)', 'Send to Suona (song for lessons)'),
+            Icons.school_rounded,
+            null,
+            sendToSuona,
+          ),
         const Divider(height: 1),
         item(tr('Angaben zum Stück …', 'Piece information …'), Icons.info_outline_rounded, null, editTitle),
         item(tr('Seite einrichten …', 'Page setup …'), Icons.description_outlined, null, editPageSetup),

@@ -171,4 +171,22 @@ void main() {
     }
     expect(max, 0);
   });
+
+  test('An Suona: Akkord pro Takt, Melodie klingend als Ton-Schlüssel', () {
+    final e = ScoreEditor(ScoreEditor.newScore(bars: 3));
+    e.duration = const NoteDuration(NoteValue.quarter);
+    for (final m in [64, 66, 67, 64, 60, 62]) {
+      e.inputHeard(m);
+    }
+    e.cursor = const EditCursor();
+    e.setChord('Am');
+    e.cursor = const EditCursor(bar: 1);
+    e.setChord('H7');
+    final j = SuonaExport.build(e.score, 0, id: 'x');
+    expect(j['format'], 'scrivi-suona');
+    expect(j['chords'], ['Am', 'H7', null]);
+    expect(j['notes'], ['E4', 'F#4', 'G4', 'E4', 'C4', 'D4']);
+    expect(SuonaExport.keyOf(const Pitch(6, -1, 3)), 'Bb3');
+    expect(SuonaExport.keyOf(const Pitch(0, 0, 1)), isNull);
+  });
 }

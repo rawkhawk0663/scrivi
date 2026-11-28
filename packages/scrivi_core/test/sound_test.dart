@@ -150,7 +150,10 @@ void main() {
       expect(both.presets.length, sf.presets.length);
       // Klänge kommen aus der oberen Sammlung, ihre Samples bleiben dort
       expect(both.preset(0, 27)!.regions.first.data, same(top.samples));
-      final parsed = SoundFont.parseLayers([_tinySf2(), Uint8List.fromList([1, 2, 3])]);
+      final parsed = SoundFont.parseLayers([
+        _tinySf2(),
+        Uint8List.fromList([1, 2, 3]),
+      ]);
       expect(parsed, isNotNull);
       expect(SoundFont.parseLayers([Uint8List(4)]), isNull);
     });
