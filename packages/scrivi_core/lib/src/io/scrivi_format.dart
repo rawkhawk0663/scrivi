@@ -52,7 +52,7 @@ class ScriviFormat {
     'info': _info(s.info),
     'tempos': [for (final t in s.tempos) _tempo(t)],
     'reverb': s.reverb == Score.defaultReverb ? null : s.reverb,
-    'master': s.masterVolume == 1 ? null : s.masterVolume,
+    'master': s.masterVolume == Score.defaultMaster ? null : s.masterVolume,
     'chordStyle': s.chordStyle.isStandard ? null : s.chordStyle.toJson(),
     'volti': s.voltiId,
     'nudges': _nudges(s.nudges),
@@ -155,7 +155,7 @@ class ScriviFormat {
     'mix': t.mix.isDefault
         ? null
         : _compact({
-            'volume': t.mix.volume == 1 ? null : t.mix.volume,
+            'volume': t.mix.volume == TrackMix.defaultVolume ? null : t.mix.volume,
             'pan': t.mix.pan == 0 ? null : t.mix.pan,
             'muted': t.mix.muted ? true : null,
             'solo': t.mix.solo ? true : null,
@@ -301,7 +301,7 @@ class ScriviFormat {
         notice: _str(info['notice']),
       ),
       reverb: j['reverb'] is num ? (j['reverb'] as num).toDouble().clamp(0.0, 1.0) : Score.defaultReverb,
-      masterVolume: j['master'] is num ? (j['master'] as num).toDouble().clamp(0.0, 1.0) : 1.0,
+      masterVolume: j['master'] is num ? (j['master'] as num).toDouble().clamp(0.0, 1.0) : Score.defaultMaster,
       chordStyle: ChordStyle.fromJson(j['chordStyle']),
       voltiId: j['volti'] is String ? j['volti'] as String : null,
       nudges: {..._readNudges(j['nudges'])},
@@ -361,7 +361,7 @@ class ScriviFormat {
   }
 
   static TrackMix _readMix(Map<String, dynamic> m) => TrackMix(
-    volume: (m['volume'] is num ? (m['volume'] as num).toDouble() : 1.0).clamp(0.0, 1.0),
+    volume: (m['volume'] is num ? (m['volume'] as num).toDouble() : TrackMix.defaultVolume).clamp(0.0, 1.0),
     pan: (m['pan'] is num ? (m['pan'] as num).toDouble() : 0.0).clamp(-1.0, 1.0),
     muted: m['muted'] == true,
     solo: m['solo'] == true,

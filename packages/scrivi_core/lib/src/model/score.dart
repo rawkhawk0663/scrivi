@@ -28,7 +28,7 @@ class Score {
     required this.tracks,
     List<TempoMark>? tempos,
     this.reverb = defaultReverb,
-    this.masterVolume = 1,
+    this.masterVolume = defaultMaster,
     this.chordStyle = ChordStyle.standard,
     Map<String, Nudge>? nudges,
     this.pageSetup = PageSetup.standard,
@@ -82,6 +82,9 @@ class Score {
 
   /// Gesamtlautstärke (Masterspur), 0..1.
   double masterVolume;
+
+  /// Grundwert der Gesamtlautstärke: 80 %, damit noch Reserve nach oben bleibt (Wunsch des Besitzers).
+  static const defaultMaster = 0.8;
 
   /// Hall beim Abspielen, 0 (trocken) bis 1 (grosser Raum).
   double reverb;
@@ -411,7 +414,10 @@ class Track {
 
 /// Einstellungen einer Spur im Mischpult.
 class TrackMix {
-  const TrackMix({this.volume = 1, this.pan = 0, this.muted = false, this.solo = false});
+  const TrackMix({this.volume = defaultVolume, this.pan = 0, this.muted = false, this.solo = false});
+
+  /// Grundwert der Lautstärke pro Spur: 80 %, damit noch Reserve nach oben bleibt (Wunsch des Besitzers).
+  static const defaultVolume = 0.8;
 
   /// Lautstärke 0..1.
   final double volume;
@@ -421,7 +427,7 @@ class TrackMix {
   final bool muted;
   final bool solo;
 
-  bool get isDefault => volume == 1 && pan == 0 && !muted && !solo;
+  bool get isDefault => volume == defaultVolume && pan == 0 && !muted && !solo;
 
   TrackMix copyWith({double? volume, double? pan, bool? muted, bool? solo}) => TrackMix(
     volume: volume ?? this.volume,

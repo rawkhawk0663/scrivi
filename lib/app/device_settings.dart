@@ -161,6 +161,13 @@ class DeviceSettings {
   core.ChordStyle get chordTemplate => core.ChordStyle.fromJson((_data['vorlage'] as Map?)?['chordStyle']);
   bool get hasTemplate => _data['vorlage'] is Map;
 
+  /// Kurzanleitung schon einmal gezeigt (`hilfe_gezeigt`).
+  bool get helpShown => _data['hilfe_gezeigt'] == true;
+  Future<void> setHelpShown() async {
+    _data['hilfe_gezeigt'] = true;
+    await _save();
+  }
+
   Future<void> setTemplate(core.PageSetup page, core.ChordStyle chords) async {
     _data['vorlage'] = {
       if (!page.isStandard) 'page': page.toJson(),

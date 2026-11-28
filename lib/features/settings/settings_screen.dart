@@ -9,6 +9,7 @@ import '../../app/theme.dart';
 import '../../app/version.dart';
 import '../../widgets/visuals.dart';
 import 'about_page.dart';
+import 'help_dialog.dart';
 
 /// Einstellungen: Darstellung, Sprache und „Über Scrivi“.
 class SettingsScreen extends StatelessWidget {
@@ -116,6 +117,19 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.menu_book_outlined, size: 32),
+                  title: Text(tr('Kurzanleitung', 'Quick guide')),
+                  subtitle: Text(
+                    tr('Die wichtigsten Wege in sechs Seiten', 'The main steps in six pages'),
+                    style: TextStyle(color: c.muted),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showHelpDialog(context),
                 ),
               ),
               const SizedBox(height: 14),

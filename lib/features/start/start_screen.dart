@@ -20,6 +20,7 @@ import '../../widgets/glyph_tile.dart';
 import '../../widgets/visuals.dart';
 import '../score/edit_tools.dart';
 import '../score/score_tabs.dart';
+import '../settings/help_dialog.dart';
 import '../settings/settings_screen.dart';
 import 'worksheet_dialog.dart';
 
@@ -46,6 +47,13 @@ class _StartScreenState extends State<StartScreen> {
     super.initState();
     final f = widget.initialFile;
     if (f != null) WidgetsBinding.instance.addPostFrameCallback((_) => _open(f));
+    // Beim allerersten Start die Kurzanleitung (nicht, wenn gleich ein Stück aufgeht)
+    if (f == null && !widget.pick) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final s = context.getInheritedWidgetOfExactType<SettingsScope>()?.settings;
+        if (mounted && s != null) showHelpOnFirstStart(context, s);
+      });
+    }
     // Datei von einem weiteren Start (z. B. „In Scrivi bearbeiten“ aus Volti): in die offenen
     // Reiter, sonst hier öffnen
     if (!widget.pick) {

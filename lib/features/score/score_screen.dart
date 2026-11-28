@@ -42,6 +42,7 @@ import 'fretboard.dart';
 import 'inspector.dart';
 import 'layout_mode.dart';
 import 'note_preview.dart';
+import '../settings/help_dialog.dart';
 import 'piano_keys.dart';
 import 'pen_gestures.dart';
 import 'quick_input.dart';
@@ -964,6 +965,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
           ),
         const Divider(height: 1),
         item(tr('Angaben zum Stück …', 'Piece information …'), Icons.info_outline_rounded, null, editTitle),
+        item(tr('Kurzanleitung', 'Quick guide'), Icons.menu_book_outlined, null, () => showHelpDialog(context)),
         item(tr('Seite einrichten …', 'Page setup …'), Icons.description_outlined, null, editPageSetup),
         item(tr('Akkordsymbole …', 'Chord symbols …'), Icons.music_note_outlined, null, editChordStyle),
         const Divider(height: 1),
