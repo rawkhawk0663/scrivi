@@ -8,6 +8,7 @@ export 'src/io/musicxml_writer.dart';
 export 'src/audio/pitch_detector.dart';
 export 'src/edit/editor.dart';
 export 'src/edit/patterns.dart';
+export 'src/edit/worksheets.dart';
 export 'src/model/chord_library.dart';
 export 'src/model/chord_symbol.dart';
 export 'src/model/fraction.dart';

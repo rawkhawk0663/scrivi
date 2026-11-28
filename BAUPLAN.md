@@ -447,6 +447,7 @@ Anfassern; jedes Element hängt an einem Anker, angezeigt werden die Abstände w
 - Später: Hinweise (P.M., let ring …) und Spieltechniken verschieben.
 - Takte pro Zeile mit + / − am Zeilenende ✅ (28. November 2026, Wunsch des Besitzers; ersetzt das
   Umbruch-Menü per Rechtsklick), dazu „neue Seite danach“. Alles abwählen durch Tippen ins Leere.
+- Arbeitsblätter ✅ (28. November 2026): Tonleitern, Akkordblätter, leere Blätter.
 - Verbindung zu Volti ✅ (28. November 2026): An Volti senden (PDF mit Angaben, Änderungen gehen von
   selbst mit), in Volti „In Scrivi bearbeiten“; nur am Computer.
 - Partitur für die Band ✅ (28. November 2026): Klammern um Instrumentgruppen, geschweifte Klammer

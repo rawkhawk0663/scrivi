@@ -21,6 +21,7 @@ import '../../widgets/visuals.dart';
 import '../score/edit_tools.dart';
 import '../score/score_tabs.dart';
 import '../settings/settings_screen.dart';
+import 'worksheet_dialog.dart';
 
 /// Startseite: neues Stück (Vorlagen), Datei öffnen, zuletzt geöffnete Stücke.
 class StartScreen extends StatefulWidget {
@@ -116,6 +117,14 @@ class _StartScreenState extends State<StartScreen> {
     } catch (e, st) {
       ErrorLog.record(e, st, where: 'Beispiel öffnen: $asset');
     }
+  }
+
+  /// Arbeitsblatt für den Unterricht (Tonleiter, Akkorde) als neuer Entwurf; ein leeres Blatt
+  /// druckt der Dialog selbst.
+  Future<void> _worksheet() async {
+    final s = await askWorksheet(context);
+    if (s == null || !mounted) return;
+    await _new(_template(s));
   }
 
   Future<void> _custom() async {
@@ -279,6 +288,12 @@ class _StartScreenState extends State<StartScreen> {
               title: tr('Eigene', 'Custom'),
               subtitle: tr('Taktart, Tonart, Tempo …', 'Time, key, tempo …'),
               onTap: _custom,
+            ),
+            _PresetCard(
+              tile: const GlyphTile(icon: Icons.school_outlined),
+              title: tr('Arbeitsblatt', 'Worksheet'),
+              subtitle: tr('Tonleiter, Akkorde, leeres Blatt', 'Scale, chords, blank sheet'),
+              onTap: _worksheet,
             ),
           ],
         ),

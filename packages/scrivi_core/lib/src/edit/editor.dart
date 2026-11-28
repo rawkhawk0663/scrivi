@@ -551,9 +551,17 @@ class ScoreEditor {
   void inputHeard(int midi) {
     if (_track.percussion || midi < 0 || midi > 127) return;
     final fifths = _score.masterBars[cursor.bar].key.fifths;
+    inputPitch(Pitch.fromMidi(midi, fifths: fifths < 0 ? -1 : 1));
+  }
+
+  /// Eine Note mit genau dieser Schreibweise (klingend) am Cursor schreiben, Saite und Bund nahe beim
+  /// vorigen Bund, dann einen Schlag weiter (z. B. Tonleitern für Arbeitsblätter).
+  /// [string]/[fret]: Saite und Bund vorgeben (sonst sucht Scrivi selbst).
+  void inputPitch(Pitch concert, {int? string, int? fret}) {
+    final midi = concert.midi;
+    if (_track.percussion || midi < 0 || midi > 127) return;
     _begin();
-    final concert = Pitch.fromMidi(midi, fifths: fifths < 0 ? -1 : 1);
-    final place = _place(midi, nearFret: _previousNote()?.fret);
+    final place = string != null && fret != null ? (string, fret) : _place(midi, nearFret: _previousNote()?.fret);
     _writeNotes([Note(pitch: concert, string: place?.$1, fret: place?.$2)]);
     final placed = currentBeat?.notes.last.string;
     if (placed != null) cursor = cursor.copyWith(string: placed);

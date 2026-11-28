@@ -204,29 +204,35 @@ class ScoreExport {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final bytes = await _bytes(ExportKind.pdf, scope: initialScope);
-      final name = '$_baseName.pdf';
-      if (Platform.isAndroid || Platform.isIOS) {
-        final dir = p.join(await _documentsDir() ?? Directory.systemTemp.path, 'Scrivi');
-        final target = await ScoreFiles.uniquePath(dir, name);
-        await ScoreFiles.writeAtomic(target, bytes);
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              tr('PDF gespeichert: $target – von dort aus drucken.', 'PDF saved: $target – print it from there.'),
-            ),
-          ),
-        );
-        return;
-      }
-      final dir = Directory(p.join(Directory.systemTemp.path, 'Scrivi'));
-      await dir.create(recursive: true);
-      final target = p.join(dir.path, name);
-      await ScoreFiles.writeAtomic(target, bytes);
-      await openUrl(Uri.file(target));
+      if (!context.mounted) return;
+      await printPdf(context, bytes, '$_baseName.pdf');
     } catch (err, st) {
       ErrorLog.record(err, st, where: 'Drucken');
       messenger.showSnackBar(SnackBar(content: Text(tr('Drucken ist fehlgeschlagen.', 'Printing failed.'))));
     }
+  }
+
+  /// Ein PDF drucken: am Computer mit dem PDF-Programm öffnen, auf Android im Dokumente-Ordner ablegen.
+  static Future<void> printPdf(BuildContext context, Uint8List bytes, String name) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (Platform.isAndroid || Platform.isIOS) {
+      final dir = p.join(await _documentsDir() ?? Directory.systemTemp.path, 'Scrivi');
+      final target = await ScoreFiles.uniquePath(dir, name);
+      await ScoreFiles.writeAtomic(target, bytes);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('PDF gespeichert: $target – von dort aus drucken.', 'PDF saved: $target – print it from there.'),
+          ),
+        ),
+      );
+      return;
+    }
+    final dir = Directory(p.join(Directory.systemTemp.path, 'Scrivi'));
+    await dir.create(recursive: true);
+    final target = p.join(dir.path, name);
+    await ScoreFiles.writeAtomic(target, bytes);
+    await openUrl(Uri.file(target));
   }
 
   String _trackName(int i) {
