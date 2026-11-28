@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -14,6 +16,7 @@ import '../../app/error_log.dart';
 import '../../app/l10n.dart';
 import '../../app/mic_listener.dart';
 import '../../app/midi_input.dart';
+import '../../app/sounds.dart';
 import '../../app/theme.dart';
 import '../../app/window_buttons.dart';
 
@@ -362,6 +365,15 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
           ? core.ScoreEngraver(score, options: opts, measurer: FlutterTextMeasurer()).layout().pages
           : core.Engraver(score, trackIndex: _track, options: opts, measurer: FlutterTextMeasurer()).layout().pages;
       final mb = score.masterBars.isEmpty ? null : score.masterBars.first;
+      // Klang und mitlaufende Markierung: Volti spielt die Tonspur und zeigt den Takt dazu
+      final plan = core.PlaybackPlan.build(score);
+      final marks = core.VoltiMarks.build(pages, plan);
+      final hash = _audioHash(score, plan);
+      Uint8List? wav;
+      if (hash != _voltiAudioHash) {
+        final sounds = await Sounds.layers();
+        wav = await Isolate.run(() => core.Synth.mixdown(score, sounds: core.SoundFont.parseLayers(sounds)));
+      }
       await VoltiLink.send(
         id: id,
         pdf: await PdfExport.build(pages, title: score.info.title),
@@ -371,7 +383,11 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
         tempo: score.initialTempo?.bpm,
         beats: mb?.time.beats,
         source: _path,
+        audio: wav,
+        audioHash: hash,
+        marks: marks,
       );
+      _voltiAudioHash = hash;
       return true;
     } catch (err, st) {
       ErrorLog.record(err, st, where: 'An Volti senden');
@@ -406,6 +422,30 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
         ),
       ),
     );
+  }
+
+  /// Zuletzt an Volti gesendete Tonspur (so wird sie nur neu gerechnet, wenn sich der Klang ändert).
+  String? _voltiAudioHash;
+
+  /// Kennzeichen des Klangs: alle Töne, Mischpult und Klangsammlung (nicht das Layout).
+  String _audioHash(core.Score score, core.PlaybackPlan plan) {
+    var h = 0xcbf29ce484222325;
+    void add(Object? v) {
+      for (final c in utf8.encode('$v;')) {
+        h = (h ^ c) * 0x100000001b3;
+      }
+    }
+
+    add(Sounds.key);
+    add(score.masterVolume);
+    for (final t in plan.tracks) {
+      final m = t.track.mix;
+      add('${t.track.program}|${m.volume}|${m.pan}|${m.muted}|${m.solo}');
+      for (final n in t.notes) {
+        add('${n.start.toStringAsFixed(4)}|${n.duration.toStringAsFixed(4)}|${n.midi}|${n.velocity}|${n.string}');
+      }
+    }
+    return h.toUnsigned(64).toRadixString(16);
   }
 
   /// Nach dem Sichern eines Stücks, das schon in Volti liegt: kurz warten, dann die neue Fassung senden.

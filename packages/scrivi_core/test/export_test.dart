@@ -189,4 +189,25 @@ void main() {
     expect(SuonaExport.keyOf(const Pitch(6, -1, 3)), 'Bb3');
     expect(SuonaExport.keyOf(const Pitch(0, 0, 1)), isNull);
   });
+
+  test('Volti-Markierung: jeder gespielte Takt mit Zeit, Seite und Lage (Wiederholungen ausgerollt)', () {
+    final e = ScoreEditor(ScoreEditor.newScore(bars: 4));
+    e.cursor = const EditCursor(bar: 1);
+    e.toggleRepeatStart();
+    e.cursor = const EditCursor(bar: 2);
+    e.setRepeatEnd(2);
+    final pages = Engraver(e.score).layout().pages;
+    final plan = PlaybackPlan.build(e.score);
+    final marks = VoltiMarks.build(pages, plan);
+    expect(marks.length, plan.bars.length);
+    expect(marks.length, 6); // 1, 2, 3, 2, 3, 4
+    for (final m in marks) {
+      expect(m[1], greaterThan(m[0]));
+      expect(m[2], 0);
+      for (final v in m.sublist(3)) {
+        expect(v, inInclusiveRange(0, 1));
+      }
+    }
+    expect(marks[3][3], marks[1][3]); // Wiederholung: derselbe Takt an derselben Stelle
+  });
 }

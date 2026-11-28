@@ -13,13 +13,15 @@ import 'score_files.dart';
 /// Bibliothek (ein Stück mit derselben Kennung wird ersetzt, seine Anmerkungen bleiben) und kann
 /// über den Verweis auf die `.scrivi`-Datei „In Scrivi bearbeiten“ anbieten.
 ///
-/// Ein Paket: `<Titel>.pdf` und zuletzt `scrivi.json` (Format `scrivi-volti` v1). Volti liest nur
+/// Ein Paket: `<Titel>.pdf`, die Tonspur `klang.wav` und zuletzt `scrivi.json` (Format `scrivi-volti` v1,
+/// mit `audio`, `audioHash` und `marks` = mitlaufende Markierung, siehe `VoltiMarks`). Volti liest nur
 /// Pakete mit `scrivi.json`, also nie ein halb geschriebenes PDF. Ordner- und Dateinamen nie übersetzen.
 class VoltiLink {
   VoltiLink._();
 
   static const inboxName = 'Volti-Eingang';
   static const packageFile = 'scrivi.json';
+  static const audioFile = 'klang.wav';
 
   /// Nur am Computer: Unter Android haben die beiden Apps keinen gemeinsamen Ordner.
   static bool get available => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
@@ -44,6 +46,9 @@ class VoltiLink {
     String key = '',
     double? tempo,
     int? beats,
+    Uint8List? audio,
+    String? audioHash,
+    List<List<num>>? marks,
     Directory? into,
   }) async {
     final dir = Directory(p.join((into ?? await inbox()).path, id));
@@ -56,6 +61,11 @@ class VoltiLink {
     }
     final name = '${ScoreFiles.safeName(title, fallback: p.basenameWithoutExtension(source))}.pdf';
     await _write(File(p.join(dir.path, name)), pdf);
+    // Tonspur: nur neu geschrieben, wenn sie sich geändert hat; liegt die frühere noch da (Volti hat
+    // das Paket noch nicht geholt), bleibt sie
+    final wav = File(p.join(dir.path, audioFile));
+    if (audio != null) await _write(wav, audio);
+    final hasAudio = audio != null || (audioHash != null && await wav.exists());
     final data = {
       'format': 'scrivi-volti',
       'version': 1,
@@ -67,6 +77,9 @@ class VoltiLink {
       'beats': ?beats,
       'pdf': name,
       'source': source,
+      if (hasAudio) 'audio': audioFile,
+      if (hasAudio) 'audioHash': audioHash,
+      'marks': ?marks,
       'sent': DateTime.now().toUtc().toIso8601String(),
     };
     await _write(json, utf8.encode(const JsonEncoder.withIndent('  ').convert(data)));
