@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -23,8 +24,26 @@ class VoltiLink {
   static const packageFile = 'scrivi.json';
   static const audioFile = 'klang.wav';
 
-  /// Nur am Computer: Unter Android haben die beiden Apps keinen gemeinsamen Ordner.
+  /// Am Computer über den gemeinsamen Eingang.
   static bool get available => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+  /// Unter Android gibt es keinen gemeinsamen Ordner: Das Paket wird als ZIP geteilt
+  /// (`<Kennung>/…` darin), Volti nimmt es über „Teilen“ entgegen.
+  static bool get canShare => Platform.isAndroid;
+
+  /// Das Paket [id] im Eingang [inbox] als ZIP (im selben Ordner); gibt den Pfad zurück.
+  static Future<String> zipPackage(Directory inbox, String id, String name) async {
+    final archive = Archive();
+    final dir = Directory(p.join(inbox.path, id));
+    for (final f in dir.listSync().whereType<File>()) {
+      if (f.path.endsWith('.neu')) continue;
+      final bytes = await f.readAsBytes();
+      archive.addFile(ArchiveFile('$id/${p.basename(f.path)}', bytes.length, bytes));
+    }
+    final zip = File(p.join(inbox.path, '${ScoreFiles.safeName(name, fallback: 'Scrivi')}.volti.zip'));
+    await zip.writeAsBytes(ZipEncoder().encode(archive));
+    return zip.path;
+  }
 
   static Future<Directory> inbox() async =>
       Directory(p.join((await getApplicationDocumentsDirectory()).path, inboxName));

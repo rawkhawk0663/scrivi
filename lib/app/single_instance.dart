@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// Nur ein Scrivi-Fenster: Wird Scrivi mit einer Datei gestartet (Doppelklick, „In Scrivi bearbeiten“
@@ -19,6 +20,19 @@ class SingleInstance {
 
   static bool get _desktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
+  /// Android: „In Scrivi bearbeiten“ aus Volti kommt als Link scrivi://open?path=… (MainActivity.kt).
+  static const _link = MethodChannel('scrivi/link');
+
+  /// Android: Datei, mit der Scrivi über den Link gestartet wurde (sonst null).
+  static Future<String?> initialLink() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _link.invokeMethod<String>('initial');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Läuft schon ein Scrivi? Dann [path] weitergeben und true zurückgeben.
   static Future<bool> handOver(String path) async {
     if (!_desktop) return false;
@@ -35,6 +49,12 @@ class SingleInstance {
 
   /// Auf weitere Starts hören (nur das erste Scrivi bekommt die Verbindung).
   static Future<void> listen() async {
+    if (Platform.isAndroid) {
+      _link.setMethodCallHandler((call) async {
+        if (call.method == 'open' && call.arguments is String) requests.add(call.arguments as String);
+      });
+      return;
+    }
     if (!_desktop) return;
     try {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, _port);

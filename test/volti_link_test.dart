@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:scrivi/core/files/volti_link.dart';
@@ -37,5 +38,28 @@ void main() {
     expect(p.basename(pdfs.single.path), 'Sonntagabend.pdf');
     expect(pkg.listSync().where((f) => f.path.endsWith('.neu')), isEmpty);
     expect(VoltiLink.newId(), hasLength(16));
+  });
+
+  test('Android: Paket als ZIP mit <Kennung>/… darin', () async {
+    final dir = Directory.systemTemp.createTempSync('volti_zip');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    await VoltiLink.send(
+      id: 'k9',
+      pdf: Uint8List.fromList(utf8.encode('%PDF')),
+      title: 'Lied',
+      source: '/x/Lied.scrivi',
+      audio: Uint8List.fromList([1, 2, 3]),
+      audioHash: 'h',
+      marks: const [
+        [0, 1, 0, 0.1, 0.1, 0.2, 0.1],
+      ],
+      into: dir,
+    );
+    final zip = await VoltiLink.zipPackage(dir, 'k9', 'Lied');
+    final names = ZipDecoder().decodeBytes(File(zip).readAsBytesSync()).files.map((f) => f.name).toSet();
+    expect(names, {'k9/Lied.pdf', 'k9/klang.wav', 'k9/scrivi.json'});
+    final json = jsonDecode(File(p.join(dir.path, 'k9', 'scrivi.json')).readAsStringSync()) as Map;
+    expect(json['audio'], 'klang.wav');
+    expect(json['marks'], hasLength(1));
   });
 }

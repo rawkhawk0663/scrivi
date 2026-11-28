@@ -22,10 +22,13 @@ import 'features/start/start_screen.dart';
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   // Beim Start mitgegebene Datei (Doppelklick auf eine .scrivi-Datei, „In Scrivi bearbeiten“ aus Volti).
-  final initialFile = args.where((a) => ScoreFiles.isReadable(a) && File(a).existsSync()).firstOrNull;
+  var initialFile = args.where((a) => ScoreFiles.isReadable(a) && File(a).existsSync()).firstOrNull;
   // Läuft Scrivi schon, öffnet das laufende die Datei; dieser Start endet hier.
   if (initialFile != null && await SingleInstance.handOver(initialFile)) exit(0);
   unawaited(SingleInstance.listen());
+  // Android: über den Link aus Volti gestartet
+  final link = await SingleInstance.initialLink();
+  if (link != null && File(link).existsSync()) initialFile ??= link;
   // Scrivis eigener Datenordner (Einstellungen, Fehlerprotokoll, Zuletzt geöffnet, Entwürfe).
   final support = (await getApplicationSupportDirectory()).path;
   // Fehler in eine Datei schreiben (Einstellungen → Über Scrivi → Fehlerprotokoll).

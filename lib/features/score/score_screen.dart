@@ -22,6 +22,7 @@ import '../../app/window_buttons.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
+import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/files/recent_files.dart';
@@ -309,7 +310,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
   @override
   Future<void> sendToVolti() async {
     final e = _editor;
-    if (e == null || !VoltiLink.available) return;
+    if (e == null || !(VoltiLink.available || VoltiLink.canShare)) return;
     if (_unsaved) {
       await saveAs();
       if (_unsaved || !mounted) return;
@@ -319,6 +320,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       _flushSave();
       await _saving;
     }
+    if (VoltiLink.canShare) return _shareToVolti();
     final ok = await _sendToVolti();
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -348,8 +350,30 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     );
   }
 
-  /// Das Stück (wie gerade zu sehen, aber als Seiten) in den Eingang von Volti legen.
-  Future<bool> _sendToVolti() async {
+  /// Android: Es gibt keinen gemeinsamen Ordner. Das Paket wird als ZIP geteilt; im Teilen-Fenster
+  /// Volti wählen (Volti übernimmt es dann wie aus dem Eingang).
+  Future<void> _shareToVolti() async {
+    final tmp = await Directory.systemTemp.createTemp('volti-paket');
+    final ok = await _sendToVolti(into: tmp);
+    final id = _editor?.score.voltiId;
+    if (!mounted) return;
+    if (!ok || id == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('Senden an Volti ist fehlgeschlagen.', 'Sending to Volti failed.'))));
+      return;
+    }
+    final zip = await VoltiLink.zipPackage(tmp, id, p.basenameWithoutExtension(_path));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(zip, mimeType: 'application/zip')],
+        subject: _editor?.score.info.title,
+      ),
+    );
+  }
+
+  /// Das Stück (wie gerade zu sehen, aber als Seiten) in den Eingang von Volti legen ([into]: anderer
+  /// Eingang, für das Teilen unter Android).
+  Future<bool> _sendToVolti({Directory? into}) async {
     final score = _editor?.score;
     final id = score?.voltiId;
     if (score == null || id == null || _unsaved) return false;
@@ -386,8 +410,9 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
         audio: wav,
         audioHash: hash,
         marks: marks,
+        into: into,
       );
-      _voltiAudioHash = hash;
+      if (into == null) _voltiAudioHash = hash;
       return true;
     } catch (err, st) {
       ErrorLog.record(err, st, where: 'An Volti senden');
@@ -928,7 +953,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
           exportPiece,
         ),
         item(tr('Drucken …', 'Print …'), Icons.print_outlined, tr('Strg+P', 'Ctrl+P'), printPiece),
-        if (VoltiLink.available) item(tr('An Volti senden', 'Send to Volti'), Icons.send_rounded, null, sendToVolti),
+        if (VoltiLink.available || VoltiLink.canShare)
+          item(tr('An Volti senden', 'Send to Volti'), Icons.send_rounded, null, sendToVolti),
         if (SuonaLink.available)
           item(
             tr('An Suona senden (Lied für den Unterricht)', 'Send to Suona (song for lessons)'),

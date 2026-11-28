@@ -1180,7 +1180,7 @@ final List<ToolDef> allTools = [
     de: 'An Volti senden',
     en: 'Send to Volti',
     keywords: const ['volti', 'senden', 'lesen', 'bibliothek', 'send', 'reader'],
-    enabled: (e) => VoltiLink.available,
+    enabled: (e) => VoltiLink.available || VoltiLink.canShare,
     run: (h) => h.sendToVolti(),
   ),
   ToolDef(
