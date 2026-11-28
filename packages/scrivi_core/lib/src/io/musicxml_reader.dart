@@ -140,6 +140,7 @@ class _Ev {
   int arpeggio = 0;
   int pedal = 0;
   int ottava = 0;
+  int slur = 0;
 }
 
 class _N {
@@ -415,6 +416,10 @@ class _Parser {
             }
             final notations = _child(el, 'notations');
             if (notations != null && _child(notations, 'fermata') != null) ev.fermata = true;
+            for (final sl in _children(notations, 'slur')) {
+              if (sl.getAttribute('type') == 'start') ev.slur |= 1;
+              if (sl.getAttribute('type') == 'stop') ev.slur |= 2;
+            }
             final arp = _child(notations, 'arpeggiate');
             if (arp != null) ev.arpeggio = arp.getAttribute('direction') == 'down' ? -1 : 1;
             final trem = _child(_child(notations, 'ornaments'), 'tremolo');
@@ -797,6 +802,7 @@ class _Parser {
         arpeggio: ev.arpeggio,
         pedal: ev.pedal,
         ottava: ev.ottava,
+        slur: ev.rest ? 0 : ev.slur,
       );
       if (ev.chord != null) _pendingChordNames[beat] = ev.chord!;
       out.add(beat);

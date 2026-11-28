@@ -753,6 +753,9 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
   /// Tasten, die kurz nacheinander kommen (60 ms), sind ein Akkord.
   void _onMidiNote(int midi) {
     if (!widget.active || (_player?.playing ?? false)) return;
+    // Sofort hören (nicht erst nach dem Sammeln), im Klang der Spur
+    final e = _editor;
+    if (e != null) unawaited(_preview.play([midi], core.PlayTrack(e.track, e.score.tracks[e.track], const [])));
     _midiPending.add(midi);
     _midiTimer?.cancel();
     _midiTimer = Timer(const Duration(milliseconds: 60), () {
@@ -1516,6 +1519,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       apply((e) => e.toggleTriplet());
     } else if (ch == 'L') {
       apply((e) => e.toggleTie(), sound: true);
+    } else if (ch == 'S') {
+      apply((e) => e.toggleSlur());
     } else if (ch == 'K') {
       editChord();
     } else if (ch == 'Y') {

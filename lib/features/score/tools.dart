@@ -113,6 +113,33 @@ class IconLook extends ToolLook {
   final IconData icon;
 }
 
+/// Ein gezeichneter Bogen (Bindebogen).
+class ArcLook extends ToolLook {
+  const ArcLook();
+}
+
+class _ArcPainter extends CustomPainter {
+  _ArcPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final path = Path()
+      ..moveTo(w * 0.12, h * 0.68)
+      ..quadraticBezierTo(w * 0.5, h * 0.05, w * 0.88, h * 0.68)
+      ..quadraticBezierTo(w * 0.5, h * 0.22, w * 0.12, h * 0.68)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+    final dot = Paint()..color = color;
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.12, h * 0.8), width: 5.2, height: 4.2), dot);
+    canvas.drawOval(Rect.fromCenter(center: Offset(w * 0.88, h * 0.8), width: 5.2, height: 4.2), dot);
+  }
+
+  @override
+  bool shouldRepaint(_ArcPainter old) => old.color != color;
+}
+
 /// Ein Werkzeug: Aussehen, Name, Kürzel, wann es aktiv bzw. möglich ist, was es tut.
 class ToolDef {
   const ToolDef({
@@ -751,6 +778,18 @@ final List<ToolDef> allTools = [
   _dynamic(core.Dynamic.f, '\uE522'),
   _dynamic(core.Dynamic.ff, '\uE52F'),
   _dynamic(core.Dynamic.fff, '\uE530'),
+  ToolDef(
+    id: 'slur',
+    group: ToolGroup.expression,
+    look: const ArcLook(),
+    de: 'Bindebogen (über die Auswahl oder zur nächsten Note)',
+    en: 'Slur (over the selection or to the next note)',
+    shortcut: 'S',
+    keywords: const ['bogen', 'legato', 'phrasierung', 'phrasing', 'binden'],
+    active: (e) => (e.currentBeat?.slur ?? 0) & 1 != 0,
+    enabled: _hasBeat,
+    run: (h) => h.apply((e) => e.toggleSlur()),
+  ),
   ToolDef(
     id: 'cresc',
     group: ToolGroup.expression,
@@ -1424,6 +1463,7 @@ class ToolButton extends StatelessWidget {
         ),
       ),
       IconLook i => Icon(i.icon, size: 20, color: fg),
+      ArcLook _ => CustomPaint(size: const Size(26, 18), painter: _ArcPainter(fg)),
     };
     return Tooltip(
       message: tool.tooltip,

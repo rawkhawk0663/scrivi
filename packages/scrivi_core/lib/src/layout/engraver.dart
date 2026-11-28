@@ -202,6 +202,10 @@ class _Ev {
   final tiesIn = <_Tie>[];
   _Ev? nextInVoice;
 
+  /// Bindebogen von hier bis [slurTo] (in derselben Stimme).
+  _Ev? slurTo;
+  _Ev? slurFrom;
+
   /// Vorschlagsnoten vor diesem Schlag.
   final graces = <Beat>[];
 
@@ -393,6 +397,7 @@ class Engraver {
         seq[k].nextInVoice = seq[k + 1];
       }
       _linkTies(seq);
+      _linkSlurs(seq);
     }
     _markDynamics(seqs[0] ?? const []);
     for (final m in _measures) {
@@ -638,6 +643,19 @@ class Engraver {
     if (minY == double.infinity) return true;
     // Weiter unten als oben von der Mittellinie → Hals nach oben.
     return (maxY - 2) > (2 - minY);
+  }
+
+  void _linkSlurs(List<_Ev> seq) {
+    _Ev? open;
+    for (final e in seq) {
+      final s = e.beat.slur;
+      if (s & 2 != 0 && open != null && open != e) {
+        open.slurTo = e;
+        e.slurFrom = open;
+        open = null;
+      }
+      if (s & 1 != 0) open = e;
+    }
   }
 
   void _linkTies(List<_Ev> seq) {
@@ -1622,6 +1640,7 @@ class _SystemBuilder {
       _notes(ev);
     }
     _ties();
+    _slurs();
     _legatoAndSlides();
     _tuplets();
     final notesTop = top;
@@ -2486,6 +2505,72 @@ class _SystemBuilder {
         if (x2 > x1) add(arc(x1, y, x2, y, up: up));
       }
     }
+  }
+
+  // ── Bindebögen (Phrasierung) ──
+
+  void _slurs() {
+    for (final ev in events) {
+      final to = ev.slurTo;
+      if (to != null && !ev.isRest) _slur(ev, to);
+      final from = ev.slurFrom;
+      if (from != null && !inSystem(from) && !ev.isRest) _slur(from, ev);
+    }
+  }
+
+  /// Ein Bogen von [a] bis [b]; liegt eines ausserhalb der Zeile, beginnt bzw. endet er am Rand.
+  void _slur(_Ev a, _Ev b) {
+    final span = <_Ev>[];
+    for (_Ev? e = a; e != null; e = e.nextInVoice) {
+      if (!e.isRest) span.add(e);
+      if (e == b || span.length > 200) break;
+    }
+    // Alle Hälse oben → Bogen unten (auf der Seite der Köpfe); gemischt oder unten → oben
+    final ups = span.where((e) => e.hasStem && e.stemUp).length;
+    final downs = span.where((e) => e.hasStem && !e.stemUp).length;
+    final up = ups + downs == 0 ? a.top < 2 : downs * 2 >= ups;
+    double yOf(_Ev e) {
+      if (up) {
+        var y = e.top - 0.75;
+        if (e.hasStem && e.stemUp) y = math.min(y, e.stemTip - 0.45);
+        return y;
+      }
+      var y = e.bottom + 0.75;
+      if (e.hasStem && !e.stemUp) y = math.max(y, e.stemTip + 0.45);
+      return y;
+    }
+
+    final aIn = inSystem(a), bIn = inSystem(b);
+    if (!aIn && !bIn) return;
+    double x1, y1, x2, y2;
+    if (aIn) {
+      x1 = a.x + a.headW / 2;
+      y1 = yOf(a);
+    } else {
+      x1 = _contentStart - 0.4;
+      y1 = yOf(b);
+    }
+    if (bIn) {
+      x2 = b.x + b.headW / 2;
+      y2 = yOf(b);
+    } else {
+      x2 = s.x1 - 0.3;
+      y2 = y1;
+    }
+    if (x2 - x1 < 0.8) return;
+    // Noten dazwischen nicht berühren: Bogen so hoch wie nötig
+    var h = ((x2 - x1) * 0.12).clamp(0.5, 1.6).toDouble();
+    for (final m in span) {
+      if (m == a || m == b || !inSystem(m)) continue;
+      final xm = m.x + m.headW / 2;
+      final t = (xm - x1) / (x2 - x1);
+      if (t <= 0.02 || t >= 0.98) continue;
+      final line = y1 + (y2 - y1) * t;
+      final need = yOf(m);
+      final deficit = up ? line - need : need - line;
+      if (deficit > 0) h = math.max(h, deficit / (4 * t * (1 - t)) + 0.25);
+    }
+    add(arc(x1, y1, x2, y2, up: up, height: math.min(h, 4.0), thickness: 0.2));
   }
 
   bool _tieUp(_Ev ev, _Head h) {

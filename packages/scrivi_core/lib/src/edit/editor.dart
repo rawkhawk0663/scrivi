@@ -1399,6 +1399,66 @@ class ScoreEditor {
     _done();
   }
 
+  /// Schläge der Stimme ab ([bar], [i]) einschliesslich, über die Takte hinweg.
+  Iterable<(int, int)> _beatsFrom(int bar, int i) sync* {
+    for (var b = bar; b < _score.masterBars.length; b++) {
+      final n = beatsOf(b).length;
+      for (var k = b == bar ? i : 0; k < n; k++) {
+        yield (b, k);
+      }
+    }
+  }
+
+  /// Bindebogen über die Auswahl (von der ersten bis zur letzten Note); ohne Auswahl von der Note
+  /// am Cursor zur nächsten. Steht genau dieser Bogen schon da (bzw. beginnt am Cursor einer), wird
+  /// er entfernt.
+  void toggleSlur() {
+    final b = currentBeat;
+    if (selection == null && b != null && b.slur & 1 != 0) {
+      _begin();
+      for (final (bar, i) in _beatsFrom(cursor.bar, cursor.beat)) {
+        final beats = beatsOf(bar);
+        final first = bar == cursor.bar && i == cursor.beat;
+        if (first) {
+          beats[i] = beats[i].copyWith(slur: beats[i].slur & ~1);
+        } else if (beats[i].slur & 2 != 0) {
+          beats[i] = beats[i].copyWith(slur: beats[i].slur & ~2);
+          break;
+        }
+      }
+      _done();
+      return;
+    }
+    List<(int, int)> span;
+    if (selection == null) {
+      if (b == null || b.isRest) return;
+      final next = _beatsFrom(cursor.bar, cursor.beat).skip(1).where((t) => !beatsOf(t.$1)[t.$2].isRest);
+      if (next.isEmpty) return;
+      span = [(cursor.bar, cursor.beat), next.first];
+    } else {
+      span = _targets.where((t) => !beatsOf(t.$1)[t.$2].isRest).toList();
+    }
+    if (span.length < 2) return;
+    Beat at((int, int) t) => beatsOf(t.$1)[t.$2];
+    final already =
+        at(span.first).slur & 1 != 0 &&
+        at(span.last).slur & 2 != 0 &&
+        span.skip(1).take(span.length - 2).every((t) => at(t).slur == 0);
+    _begin();
+    // Zwischen Anfang und Ende kein anderer Bogen; ein Bogen, der am Anfang endet bzw. am Ende beginnt, bleibt
+    final (b0, i0) = span.first;
+    final (b1, i1) = span.last;
+    for (final (bar, i) in _range((EditCursor(bar: b0, beat: i0), EditCursor(bar: b1, beat: i1)))) {
+      final beats = beatsOf(bar);
+      final isFirst = bar == b0 && i == i0, isLast = bar == b1 && i == i1;
+      var s = isFirst ? beats[i].slur & 2 : (isLast ? beats[i].slur & 1 : 0);
+      if (!already && isFirst) s |= 1;
+      if (!already && isLast) s |= 2;
+      beats[i] = beats[i].copyWith(slur: s);
+    }
+    _done();
+  }
+
   /// Anschlag: 1 = abwärts, −1 = aufwärts, gleicher Wert = ausschalten.
   void togglePickStroke(int dir) {
     final b = currentBeat;

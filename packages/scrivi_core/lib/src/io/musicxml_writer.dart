@@ -429,6 +429,8 @@ class MusicXmlWriter {
     if (n.tieDestination) parts.add('<tied type="stop"/>');
     if (n.tieOrigin) parts.add('<tied type="start"/>');
     if (first && beat.fermata) parts.add('<fermata/>');
+    if (first && beat.slur & 2 != 0) parts.add('<slur type="stop" number="1"/>');
+    if (first && beat.slur & 1 != 0) parts.add('<slur type="start" number="1"/>');
     if (n.slide & 3 != 0) parts.add('<slide type="start"/>');
     if (beat.arpeggio != 0) parts.add(beat.arpeggio < 0 ? '<arpeggiate direction="down"/>' : '<arpeggiate/>');
     final tech = <String>[];

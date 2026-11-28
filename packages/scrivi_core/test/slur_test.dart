@@ -1,0 +1,42 @@
+import 'package:scrivi_core/scrivi_core.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('Bindebogen: über die Auswahl, entfernen, im Format, in MusicXML, gezeichnet', () {
+    final e = ScoreEditor(ScoreEditor.newScore(kind: NewPieceKind.leadSheet, bars: 3));
+    e.duration = const NoteDuration(NoteValue.quarter);
+    for (final m in [60, 62, 64, 65, 67, 69]) {
+      e.inputHeard(m);
+    }
+    int paths(Score s) => Engraver(s).layout().pages.expand((p) => p.items).whereType<PathItem>().length;
+    final before = paths(e.score);
+    e.cursor = const EditCursor();
+    for (var k = 0; k < 3; k++) {
+      e.moveBeat(1, select: true);
+    }
+    e.toggleSlur();
+    final beats = e.beatsOf(0);
+    expect([for (final b in beats) b.slur], [1, 0, 0, 2]);
+    expect(paths(e.score), before + 1);
+    final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
+    expect([for (final b in back.tracks[0].bars[0].voices[0].beats) b.slur], [1, 0, 0, 2]);
+    final xml = GpReader.read(MusicXmlWriter.write(e.score));
+    expect([for (final b in xml.tracks[0].bars[0].voices[0].beats) b.slur], [1, 0, 0, 2]);
+    // Über den Taktstrich: von der letzten Note in Takt 1 zur ersten in Takt 2
+    e.anchor = null;
+    e.cursor = const EditCursor(beat: 3);
+    e.toggleSlur(); // beginnt dort noch keiner (nur Ende) → neuer Bogen zur nächsten Note
+    expect(e.beatsOf(0)[3].slur, 3);
+    expect(e.beatsOf(1)[0].slur, 2);
+    expect(paths(e.score), before + 2);
+    e.toggleSlur(); // beginnt am Cursor → weg
+    expect(e.beatsOf(0)[3].slur, 2);
+    expect(e.beatsOf(1)[0].slur, 0);
+    e.cursor = const EditCursor();
+    for (var k = 0; k < 3; k++) {
+      e.moveBeat(1, select: true);
+    }
+    e.toggleSlur();
+    expect([for (final b in e.beatsOf(0)) b.slur], [0, 0, 0, 0]);
+  });
+}

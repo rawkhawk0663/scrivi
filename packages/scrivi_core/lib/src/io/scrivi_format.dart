@@ -228,6 +228,7 @@ class ScriviFormat {
       'fade': b.fade == 0 ? null : b.fade,
       'whammy': b.whammy == 0 ? null : b.whammy,
       'pedal': b.pedal == 0 ? null : b.pedal,
+      'slur': b.slur == 0 ? null : b.slur,
       'nudges': _nudges(b.nudges),
     });
   }
@@ -446,6 +447,7 @@ class ScriviFormat {
       fade: _int(b['fade']).clamp(0, 3),
       whammy: _int(b['whammy']).clamp(-24, 0),
       pedal: _int(b['pedal']).clamp(0, 3),
+      slur: _int(b['slur']).clamp(0, 3),
       nudges: _readNudges(b['nudges']),
     );
   }

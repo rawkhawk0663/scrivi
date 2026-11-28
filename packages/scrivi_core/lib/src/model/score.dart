@@ -611,6 +611,7 @@ class Beat {
     this.fade = 0,
     this.whammy = 0,
     this.pedal = 0,
+    this.slur = 0,
     this.nudges = const {},
   }) : notes = notes ?? [],
        lyrics = lyrics ?? [];
@@ -660,6 +661,10 @@ class Beat {
   /// Haltepedal: 1 = treten („Ped.“), 2 = loslassen („*“), 3 = wechseln (los und gleich wieder treten).
   final int pedal;
 
+  /// Bindebogen (Phrasierung, Legato über mehrere Noten): Bit 1 = beginnt hier, Bit 2 = endet hier
+  /// (3 = ein Bogen endet und der nächste beginnt). Gilt in der Stimme des Schlags.
+  final int slur;
+
   /// Von Hand verschoben: 'chord', 'text', 'dynamic', 'lyrics', 'finger', 'pm', 'letring'.
   final Map<String, Nudge> nudges;
 
@@ -689,6 +694,7 @@ class Beat {
     int? fade,
     int? whammy,
     int? pedal,
+    int? slur,
     Map<String, Nudge>? nudges,
   }) => Beat(
     duration: duration ?? this.duration,
@@ -710,6 +716,7 @@ class Beat {
     fade: fade ?? this.fade,
     whammy: whammy ?? this.whammy,
     pedal: pedal ?? this.pedal,
+    slur: slur ?? this.slur,
     nudges: nudges ?? this.nudges,
   );
 }
