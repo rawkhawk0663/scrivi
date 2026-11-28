@@ -696,12 +696,15 @@ class Engraver {
           }
         }
         if (e.beat.chordId != null) {
-          // Akkordnamen dürfen etwas überstehen, aber nicht zu viel.
-          w = math.max(w, _chordWidth(_chordParts(e.beat.chordId!), _chordSz) * 0.85);
+          // Akkordnamen brauchen ihre ganze Breite, sonst rutschen sie von ihrer Note weg.
+          w = math.max(w, _chordWidth(_chordParts(e.beat.chordId!), _chordSz) + 0.5);
           if (_inlineDiagrams) w = math.max(w, (_track.staff.stringCount - 1) * _inlineSs + 1.6);
         }
         if (e.beat.lyrics.isNotEmpty) {
-          w = math.max(w, measurer.width(e.beat.lyrics.first, TextRole.lyrics, _lyricsSz) + 0.6);
+          // Alle Strophen: die längste Silbe bestimmt den Platz
+          for (final l in e.beat.lyrics) {
+            w = math.max(w, measurer.width(l, TextRole.lyrics, _lyricsSz) + 0.6);
+          }
         }
         minW = math.max(minW, w);
       }
@@ -2597,6 +2600,13 @@ class _SystemBuilder {
       _voltas(vy);
       rowTop = math.min(top, vy - 1.0);
     }
+    // P.M. und let ring ohne Tabulatur: eine Reihe über den Noten (sonst stehen sie über der Tab)
+    if (!e._tab && events.any((ev) => ev.beat.notes.any((n) => n.palmMuted || n.letRing))) {
+      final two = _techniqueTwoRows();
+      final y = math.min(rowTop - 0.9, -1.4);
+      _techniqueLines(y, twoRows: two);
+      rowTop = math.min(top, y - (two ? 2.6 : 1.2));
+    }
     // Akkordsymbole (und auf Wunsch kleine Griffbilder darüber)
     final chordEvs = events.where((ev) => ev.voice == 0 && ev.beat.chordId != null).toList();
     if (chordEvs.isNotEmpty) {
@@ -2669,9 +2679,19 @@ class _SystemBuilder {
         .toList();
     if (textEvs.isNotEmpty || jumps.isNotEmpty || swings.isNotEmpty) {
       final y = rowTop - 0.6;
+      // Texte, die sich berühren würden, rutschen eine Reihe höher (Ende jeder Reihe)
+      final rowEnds = <double>[];
       for (final ev in textEvs) {
         final n = ev.beat.nudges['text'] ?? Nudge.zero;
-        final it = TextItem(ev.beat.text!, ev.x + n.dx, y + n.dy, TextRole.text, e._textSz, italic: true);
+        final w = tw(ev.beat.text!, TextRole.text, e._textSz, italic: true);
+        var row = rowEnds.indexWhere((end) => ev.x > end + 0.8);
+        if (row < 0) {
+          rowEnds.add(0);
+          row = rowEnds.length - 1;
+        }
+        rowEnds[row] = ev.x + w;
+        final ry = y - row * e._textSz * 1.25;
+        final it = TextItem(ev.beat.text!, ev.x + n.dx, ry + n.dy, TextRole.text, e._textSz, italic: true);
         _nudge = n;
         add(it);
         _nudge = Nudge.zero;
@@ -3049,7 +3069,8 @@ class _SystemBuilder {
     );
     final hasBend = voice0.any((ev) => ev.beat.notes.any((x) => x.bend != null));
     var y = e._tabOnly ? 0.0 : math.max(bottom, 4.0) + 2.2;
-    if (hasPm) y += 1.4;
+    final pmRows = hasPm && _techniqueTwoRows();
+    if (hasPm) y += pmRows ? 2.8 : 1.4;
     if (hasLabels) y += 1.8;
     if (hasBend) y += 2.0;
     _tabTop = y;
@@ -3079,10 +3100,10 @@ class _SystemBuilder {
       _barline(m.x + m.w, _tabTop, _tabBottom, m, m.index == e.score.masterBars.length - 1);
     }
     // P.M. und let ring
-    if (hasPm) _techniqueLines(_tabTop - (hasBend ? 3.2 : 1.2));
+    if (hasPm) _techniqueLines(_tabTop - (hasBend ? 3.2 : 1.2), twoRows: pmRows);
     // Hinweise wie A.H., S, P, rasg., w/bar und Ein-/Ausblenden in einer Reihe darüber
     if (hasLabels) {
-      final ly = _tabTop - (hasBend ? 3.2 : 1.6) - (hasPm ? 1.4 : 0);
+      final ly = _tabTop - (hasBend ? 3.2 : 1.6) - (hasPm ? (pmRows ? 2.8 : 1.4) : 0);
       for (final ev in voice0) {
         final cx = ev.x + ev.headW / 2;
         final labels = _labels(ev, trill: e._tabOnly);
@@ -3160,8 +3181,10 @@ class _SystemBuilder {
     text(t, cx, ly + _tabSize * 0.36, TextRole.tab, _tabSize, align: TextAlign.center);
   }
 
-  void _techniqueLines(double y) {
+  /// Strecken mit P.M. bzw. let ring: (Beschriftung, Anfang, Ende, erster Schlag).
+  List<(String, double, double, _Ev)> _techniqueRuns() {
     final evs = events.toList();
+    final out = <(String, double, double, _Ev)>[];
     void runs(bool Function(_Ev) test, String label) {
       var k = 0;
       while (k < evs.length) {
@@ -3173,22 +3196,62 @@ class _SystemBuilder {
         while (j + 1 < evs.length && test(evs[j + 1])) {
           j++;
         }
-        final x1 = evs[k].x;
         final endEv = evs[j];
         final next = endEv.nextInVoice;
         final x2 = (next != null && inSystem(next)) ? next.x - 0.5 : endEv.x + endEv.headW + 0.8;
-        text(label, x1, y, TextRole.technique, _techniqueSize, italic: true);
-        final lw = tw(label, TextRole.technique, _techniqueSize, italic: true);
-        if (x2 > x1 + lw + 0.6) {
-          line(x1 + lw + 0.3, y - 0.35, x2, y - 0.35, 0.12, dash: (0.4, 0.3));
-          line(x2, y - 0.35, x2, y + 0.3, 0.12);
-        }
+        out.add((label, evs[k].x, x2, evs[k]));
         k = j + 1;
       }
     }
 
     runs((ev) => ev.beat.notes.any((n) => n.palmMuted), 'P.M.');
     runs((ev) => ev.beat.notes.any((n) => n.letRing), 'let ring');
+    return out;
+  }
+
+  /// Brauchen P.M. und let ring zwei Reihen (weil sie sich sonst berühren)?
+  bool _techniqueTwoRows() {
+    final runs = _techniqueRuns();
+    double end((String, double, double, _Ev) r) =>
+        math.max(r.$3, r.$2 + tw(r.$1, TextRole.technique, _techniqueSize, italic: true)) + 0.4;
+    for (final a in runs.where((r) => r.$1 == 'P.M.')) {
+      for (final b in runs.where((r) => r.$1 != 'P.M.')) {
+        if (a.$2 < end(b) && b.$2 < end(a)) return true;
+      }
+    }
+    return false;
+  }
+
+  /// P.M. und let ring mit gestrichelter Linie; let ring bei Bedarf eine Reihe höher ([twoRows]).
+  /// Jede Strecke lässt sich im Layout verschieben (am ersten Schlag: 'pm' bzw. 'letring').
+  void _techniqueLines(double y, {bool twoRows = false}) {
+    for (final (label, x1, x2, ev) in _techniqueRuns()) {
+      final key = label == 'P.M.' ? 'pm' : 'letring';
+      final n = ev.beat.nudges[key] ?? Nudge.zero;
+      final ly = (twoRows && label != 'P.M.' ? y - 1.4 : y) + n.dy;
+      final a = x1 + n.dx, b = x2 + n.dx;
+      _nudge = n;
+      text(label, a, ly, TextRole.technique, _techniqueSize, italic: true);
+      final lw = tw(label, TextRole.technique, _techniqueSize, italic: true);
+      if (b > a + lw + 0.6) {
+        line(a + lw + 0.3, ly - 0.35, b, ly - 0.35, 0.12, dash: (0.4, 0.3));
+        line(b, ly - 0.35, b, ly + 0.3, 0.12);
+      }
+      _nudge = Nudge.zero;
+      handles.add(
+        Engraver.handleFor(
+          _beatRef(ev, key),
+          label,
+          a,
+          ly - _techniqueSize * 0.8,
+          math.max(b, a + lw),
+          ly + 0.35,
+          ev.x,
+          e._tab ? _tabTop : _lineTop,
+          n,
+        ),
+      );
+    }
   }
 
   void _tabConnections() {

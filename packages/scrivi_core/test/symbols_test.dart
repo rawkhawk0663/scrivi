@@ -418,6 +418,37 @@ void main() {
     e.clearSystemNudges();
     expect(e.score.masterBars.any((m) => m.nudges.containsKey('system')), isFalse);
   });
+
+  test('P.M. und let ring: ohne Tab über den Noten, zwei Reihen bei Überschneidung, verschiebbar', () {
+    final e = ScoreEditor(ScoreEditor.newScore(title: 'PM', bars: 2));
+    e.duration = const NoteDuration(NoteValue.quarter);
+    for (var i = 0; i < 4; i++) {
+      e.cursor = EditCursor(beat: i, string: 2);
+      e.inputFret(2);
+      e.cursor = EditCursor(beat: i, string: 2);
+      if (i < 3) e.toggleTechnique(Technique.palmMute);
+      if (i > 0) e.toggleTechnique(Technique.letRing);
+    }
+    List<TextItem> labels(LayoutOptions o) => Engraver(
+      e.score,
+      options: o,
+    ).layout().pages.first.items.whereType<TextItem>().where((t) => t.text == 'P.M.' || t.text == 'let ring').toList();
+    final notes = labels(const LayoutOptions(showTab: false));
+    expect(notes.map((t) => t.text).toSet(), {'P.M.', 'let ring'});
+    final pm = notes.firstWhere((t) => t.text == 'P.M.'), lr = notes.firstWhere((t) => t.text == 'let ring');
+    expect(lr.y, lessThan(pm.y - 1)); // eigene Reihe, weil sie sich überschneiden
+    final staffTop = Engraver(
+      e.score,
+      options: const LayoutOptions(showTab: false),
+    ).layout().pages.first.systems.first.staffTop!;
+    expect(pm.y, lessThan(staffTop)); // über den Noten
+    final page = Engraver(e.score).layout().pages.first;
+    final h = page.handles.firstWhere((h) => h.ref.key == 'pm');
+    e.setNudge(h.ref, const Nudge(0, -2));
+    final moved = labels(const LayoutOptions()).firstWhere((t) => t.text == 'P.M.');
+    final before = page.items.whereType<TextItem>().firstWhere((t) => t.text == 'P.M.');
+    expect(moved.y, closeTo(before.y - 2, 0.01));
+  });
 }
 
 class _Recording implements TextMeasurer {

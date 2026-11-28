@@ -615,7 +615,7 @@ class Beat {
   /// Haltepedal: 1 = treten („Ped.“), 2 = loslassen („*“), 3 = wechseln (los und gleich wieder treten).
   final int pedal;
 
-  /// Von Hand verschoben: 'chord', 'text', 'dynamic', 'lyrics', 'finger'.
+  /// Von Hand verschoben: 'chord', 'text', 'dynamic', 'lyrics', 'finger', 'pm', 'letring'.
   final Map<String, Nudge> nudges;
 
   bool get isRest => notes.isEmpty;
