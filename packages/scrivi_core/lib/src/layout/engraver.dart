@@ -331,7 +331,10 @@ class Engraver {
   late final bool _tabOnly = _tab && !options.showNotation;
   final _measures = <_Meas>[];
 
-  ScoreLayout layout() {
+  /// Seiten setzen (mit der Notenschrift des Stücks, siehe [PageSetup.musicFont]).
+  ScoreLayout layout() => Glyphs.withFont(score.pageSetup.musicFont, _layout);
+
+  ScoreLayout _layout() {
     if (score.tracks.isEmpty) {
       return ScoreLayout([_newPage(options.pageWidth, options.pageHeight)]);
     }
@@ -1604,7 +1607,8 @@ class _SystemBuilder {
     }
   }
 
-  void glyph(String name, double x, double y, {double scale = 1}) => add(GlyphItem(name, x, y, scale: scale));
+  void glyph(String name, double x, double y, {double scale = 1}) =>
+      add(GlyphItem(Glyphs.named(name), x, y, scale: scale));
   void line(double x1, double y1, double x2, double y2, double t, {(double, double)? dash}) =>
       add(LineItem(x1, y1, x2, y2, t, dash: dash));
   void text(

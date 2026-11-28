@@ -61,7 +61,7 @@ class DeviceSettings {
   final showTools = ValueNotifier<bool>(true);
   final showFretboard = ValueNotifier<bool>(true);
 
-  /// Klaviatur unten (bei Spuren ohne Saiten bzw. wenn das Griffbrett aus ist).
+  /// Klaviatur unten (bei Spuren ohne Saiten).
   final showPiano = ValueNotifier<bool>(true);
   Future<void> setShowPiano(bool v) => _set(showPiano, 'klaviatur', v);
 

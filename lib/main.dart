@@ -84,6 +84,7 @@ class ScriviApp extends StatelessWidget {
 void _registerFontLicenses() {
   const fonts = {
     'Bravura': 'OFL-Bravura.txt',
+    'Petaluma': 'OFL-Petaluma.txt',
     'IBM Plex Sans': 'OFL-IBMPlexSans.txt',
     'Sora': 'OFL-Sora.txt',
     'EB Garamond': 'OFL-EBGaramond.txt',

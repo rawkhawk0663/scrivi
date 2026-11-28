@@ -72,7 +72,7 @@ double _run(List<DisplayItem> items, String text, double x, double y, double siz
     final accidental = name.startsWith('csymAccidental');
     final scale = size / 4 * (accidental ? 1.0 : 1.35);
     final g = Glyphs.get(name);
-    items.add(GlyphItem(name, cx + size * 0.03, y, scale: scale));
+    items.add(GlyphItem(Glyphs.named(name), cx + size * 0.03, y, scale: scale));
     cx += g.right * scale + size * 0.06;
   }
   flush();
@@ -95,7 +95,7 @@ double _stack(List<DisplayItem> items, ChordPart p, double x, double y, double s
     closing = lines.length >= 3 ? 'csymParensRightVeryTall' : 'csymParensRightTall';
     final g = Glyphs.get(name);
     k = (h + size * 0.2) / (g.top - g.bottom);
-    items.add(GlyphItem(name, cx, blockTop + h + size * 0.1 + g.bottom * k, scale: k));
+    items.add(GlyphItem(Glyphs.named(name), cx, blockTop + h + size * 0.1 + g.bottom * k, scale: k));
     cx += g.right * k + size * 0.06;
   }
   var w = 0.0;
@@ -112,7 +112,7 @@ double _stack(List<DisplayItem> items, ChordPart p, double x, double y, double s
   if (closing != null) {
     final g = Glyphs.get(closing);
     cx += size * 0.06;
-    items.add(GlyphItem(closing, cx, blockTop + h + size * 0.1 + g.bottom * k, scale: k));
+    items.add(GlyphItem(Glyphs.named(closing), cx, blockTop + h + size * 0.1 + g.bottom * k, scale: k));
     cx += g.right * k;
   }
   return cx - x + size * 0.05;

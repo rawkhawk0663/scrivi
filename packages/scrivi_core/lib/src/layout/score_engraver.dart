@@ -47,7 +47,9 @@ class ScoreEngraver {
   final _padR = <double>[];
   final _changeW = <double>[];
 
-  ScoreLayout layout() {
+  ScoreLayout layout() => Glyphs.withFont(score.pageSetup.musicFont, _layout);
+
+  ScoreLayout _layout() {
     final idx = tracks ?? [for (var i = 0; i < score.tracks.length; i++) i];
     final opts = LayoutOptions(
       showTab: options.showTab,
@@ -406,8 +408,8 @@ class ScoreEngraver {
   void _bracket(PageDisplay page, double x, double top, double bottom) {
     const t = 0.5;
     page.items.add(LineItem(x - t / 2, top - 0.25, x - t / 2, bottom + 0.25, t));
-    page.items.add(GlyphItem('bracketTop', x - t, top - 0.25));
-    page.items.add(GlyphItem('bracketBottom', x - t, bottom + 0.25));
+    page.items.add(GlyphItem(Glyphs.named('bracketTop'), x - t, top - 0.25));
+    page.items.add(GlyphItem(Glyphs.named('bracketBottom'), x - t, bottom + 0.25));
   }
 
   /// Geschweifte Klammer, nur in der Höhe gestreckt.

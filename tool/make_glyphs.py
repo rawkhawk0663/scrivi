@@ -9,7 +9,10 @@ ein Linienabstand sind 250 Einheiten. y zeigt nach oben (wie in der Schrift).
 
 Aufruf:
   python3 tool/make_glyphs.py <glyphnames.json> <Bravura.json>
+  python3 tool/make_glyphs.py <glyphnames.json> <petaluma_metadata.json> petaluma
 glyphnames.json: aus der SMuFL-Beschreibung, Bravura.json: Metadaten aus dem Bravura-Paket.
+Mit „petaluma“ entsteht glyphs_petaluma.g.dart aus assets/fonts/Petaluma.otf (Jazz-Handschrift);
+Zeichen, die Petaluma nicht hat, nimmt Scrivi aus Bravura.
 """
 import json
 import os
@@ -19,8 +22,13 @@ from fontTools.pens.recordingPen import RecordingPen
 from fontTools.ttLib import TTFont
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT = os.path.join(BASE, 'assets/fonts/Bravura.otf')
-OUT = os.path.join(BASE, 'packages/scrivi_core/lib/src/render/glyphs.g.dart')
+PETALUMA = len(sys.argv) > 3 and sys.argv[3] == 'petaluma'
+FONT = os.path.join(BASE, 'assets/fonts/Petaluma.otf' if PETALUMA else 'assets/fonts/Bravura.otf')
+OUT = os.path.join(
+    BASE, 'packages/scrivi_core/lib/src/render/glyphs_petaluma.g.dart' if PETALUMA else 'packages/scrivi_core/lib/src/render/glyphs.g.dart'
+)
+PREFIX = '_petaluma' if PETALUMA else ''
+FONTNAME = 'Petaluma' if PETALUMA else 'Bravura'
 
 GLYPHS = [
     # Klammern der Partitur
@@ -91,29 +99,33 @@ def main():
 
     lines = [
         '// ERZEUGT von tool/make_glyphs.py – nicht von Hand ändern.',
-        '// Umrisse und Masse aus der Schrift Bravura (SIL Open Font License).',
+        f'// Umrisse und Masse aus der Schrift {FONTNAME} (SIL Open Font License).',
         '// ignore_for_file: constant_identifier_names',
         '',
         "part of 'glyphs.dart';",
         '',
-        f"const _fontVersion = '{meta.get('fontVersion')}';",
+        f"const {PREFIX or '_'}{'FontVersion' if PREFIX else 'fontVersion'} = '{meta.get('fontVersion')}';",
         '',
         '/// Grundwerte für Linienstärken usw. in Linienabständen.',
-        'const _engravingDefaults = <String, double>{',
+        f"const {PREFIX or '_'}{'EngravingDefaults' if PREFIX else 'engravingDefaults'} = <String, double>{{",
     ]
     for k, v in sorted(meta['engravingDefaults'].items()):
         if isinstance(v, (int, float)):
             lines.append(f"  '{k}': {f(float(v))},")
     lines.append('};')
     lines.append('')
-    lines.append('const _glyphData = <String, GlyphData>{')
+    lines.append(f"const {PREFIX or '_'}{'GlyphData' if PREFIX else 'glyphData'} = <String, GlyphData>{{")
+    written = 0
     for name in GLYPHS:
         if name not in names:
             raise SystemExit(f'Unbekanntes Zeichen: {name}')
         cp = int(names[name]['codepoint'][2:], 16)
         gname = cmap.get(cp)
         if gname is None:
+            if PETALUMA:
+                continue  # kommt aus Bravura
             raise SystemExit(f'Nicht in der Schrift: {name}')
+        written += 1
         pen = RecordingPen()
         gs[gname].draw(pen)
         path = []
@@ -155,7 +167,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w') as fh:
         fh.write('\n'.join(lines))
-    print(f'{len(GLYPHS)} Zeichen geschrieben: {OUT}')
+    print(f'{written} Zeichen geschrieben: {OUT}')
 
 
 main()

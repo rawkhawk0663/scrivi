@@ -39,4 +39,19 @@ void main() {
     e.toggleSlur();
     expect([for (final b in e.beatsOf(0)) b.slur], [0, 0, 0, 0]);
   });
+
+  test('Jazz-Notenschrift: Zeichen aus Petaluma, gespeichert in der Seite', () {
+    final e = ScoreEditor(ScoreEditor.newScore(kind: NewPieceKind.leadSheet, bars: 2));
+    e.inputHeard(60);
+    List<String> names() =>
+        Engraver(e.score).layout().pages.expand((p) => p.items).whereType<GlyphItem>().map((g) => g.name).toList();
+    expect(names().where((n) => n.startsWith(Glyphs.petalumaPrefix)), isEmpty);
+    e.setPageSetup(e.score.pageSetup.copyWith(musicFont: 'petaluma'));
+    final pet = names();
+    expect(pet, contains('${Glyphs.petalumaPrefix}noteheadBlack'));
+    expect(Glyphs.get('${Glyphs.petalumaPrefix}noteheadBlack').path, isNot(Glyphs.get('noteheadBlack').path));
+    expect(Glyphs.font, 'bravura');
+    final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
+    expect(back.pageSetup.musicFont, 'petaluma');
+  });
 }

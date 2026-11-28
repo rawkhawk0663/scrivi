@@ -19,7 +19,12 @@ class PageSetup {
     this.fontScales = const {},
     this.hideEmpty = false,
     this.fillPages = false,
+    this.musicFont = 'bravura',
   });
+
+  /// Notenschrift: 'bravura' (klassisch gestochen) oder 'petaluma' (Jazz, wie von Hand).
+  final String musicFont;
+  static const musicFonts = ['bravura', 'petaluma'];
 
   /// Zeilen gleichmässig verteilen, so dass jede volle Seite bis zum unteren Rand reicht
   /// (die letzte Seite bleibt oben).
@@ -118,6 +123,7 @@ class PageSetup {
     Map<String, double>? fontScales,
     bool? hideEmpty,
     bool? fillPages,
+    String? musicFont,
   }) => PageSetup(
     paper: paper ?? this.paper,
     landscape: landscape ?? this.landscape,
@@ -135,6 +141,7 @@ class PageSetup {
     fontScales: fontScales ?? this.fontScales,
     hideEmpty: hideEmpty ?? this.hideEmpty,
     fillPages: fillPages ?? this.fillPages,
+    musicFont: musicFont ?? this.musicFont,
   );
 
   static double _r(double v) => (v * 1000).roundToDouble() / 1000;
@@ -157,6 +164,7 @@ class PageSetup {
       if (pageNumbers != 0) 'pageNumbers': pageNumbers,
       if (hideEmpty) 'hideEmpty': true,
       if (fillPages) 'fillPages': true,
+      if (musicFont != d.musicFont) 'musicFont': musicFont,
       if (fonts.isNotEmpty) 'fonts': {...fonts},
       if (fontScales.isNotEmpty) 'fontSizes': {for (final e in fontScales.entries) e.key: _r(e.value)},
     };
@@ -190,6 +198,7 @@ class PageSetup {
       pageNumbers: whole('pageNumbers', 3),
       hideEmpty: j['hideEmpty'] == true,
       fillPages: j['fillPages'] == true,
+      musicFont: musicFonts.contains(j['musicFont']) ? j['musicFont'] as String : d.musicFont,
       fonts: {
         if (j['fonts'] case final Map f)
           for (final e in f.entries)

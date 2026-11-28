@@ -42,6 +42,7 @@ flutter:
     - assets/brand/scrivi_icon.png
     # Lizenztexte der Schriften (erscheinen unter Über Scrivi → Lizenzen)
     - assets/fonts/OFL-Bravura.txt
+    - assets/fonts/OFL-Petaluma.txt
     - assets/fonts/OFL-IBMPlexSans.txt
     - assets/fonts/OFL-Sora.txt
     - assets/fonts/OFL-EBGaramond.txt

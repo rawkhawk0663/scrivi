@@ -936,7 +936,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
             check(tr('Griffbrett unten', 'Fretboard at the bottom'), s.showFretboard.value, () {
               s.setShowFretboard(!s.showFretboard.value);
             }),
-          if (!(_editor?.score.tracks[_track].percussion ?? false))
+          if (!_stringed && !(_editor?.score.tracks[_track].percussion ?? false))
             check(tr('Klaviatur unten', 'Piano keyboard at the bottom'), s.showPiano.value, () {
               s.setShowPiano(!s.showPiano.value);
             }),
@@ -1685,7 +1685,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     final s = _settings;
     final showTools = s?.showTools.value ?? true;
     final showFretboard = (s?.showFretboard.value ?? true) && e.stringed;
-    final showPiano = (s?.showPiano.value ?? true) && !showFretboard && !e.score.tracks[e.track].percussion;
+    final showPiano = (s?.showPiano.value ?? true) && !e.stringed && !e.score.tracks[e.track].percussion;
     final open = {
       for (final g in ToolGroup.values)
         if ((s?.openToolGroups.value ?? const {'notes', 'guitar', 'quick'}).contains(g.name)) g,

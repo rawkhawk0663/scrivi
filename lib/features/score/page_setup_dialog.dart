@@ -359,6 +359,14 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
                       onChanged: (v) => _set(s.copyWith(hideEmpty: v)),
                     ),
                     label(tr('Schriften', 'Fonts')),
+                    row(
+                      tr('Notenzeichen', 'Music symbols'),
+                      segments<String>(
+                        [('bravura', tr('Klassisch', 'Classic')), ('petaluma', 'Jazz')],
+                        s.musicFont,
+                        (v) => _set(s.copyWith(musicFont: v)),
+                      ),
+                    ),
                     for (final g in core.PageSetup.fontGroups) _fontRow(g, c),
                     label(tr('Vorlage für neue Stücke', 'Template for new pieces')),
                     Text(

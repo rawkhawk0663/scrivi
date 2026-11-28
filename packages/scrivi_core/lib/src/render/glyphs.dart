@@ -3,6 +3,7 @@
 library;
 
 part 'glyphs.g.dart';
+part 'glyphs_petaluma.g.dart';
 
 class Pt {
   const Pt(this.x, this.y);
@@ -38,16 +39,52 @@ class Glyphs {
 
   static String get fontVersion => _fontVersion;
 
+  /// Notenschrift während des Notensatzes ('bravura' oder 'petaluma'), siehe [withFont].
+  static String font = 'bravura';
+
+  /// Vorsilbe in der Zeichenliste für Zeichen aus Petaluma (so zeichnen App, PDF und SVG das richtige).
+  static const petalumaPrefix = 'pet:';
+
   static GlyphData get(String name) {
+    if (name.startsWith(petalumaPrefix)) {
+      final n = name.substring(petalumaPrefix.length);
+      return _petalumaGlyphData[n] ?? _bravura(n);
+    }
+    if (font == 'petaluma') {
+      final g = _petalumaGlyphData[name];
+      if (g != null) return g;
+    }
+    return _bravura(name);
+  }
+
+  static GlyphData _bravura(String name) {
     final g = _glyphData[name];
     if (g == null) throw ArgumentError('Unbekanntes Notenzeichen: $name');
     return g;
   }
+
+  /// Name für die Zeichenliste: mit Vorsilbe, wenn gerade Petaluma gilt und das Zeichen dort vorhanden ist.
+  static String named(String name) =>
+      font == 'petaluma' && _petalumaGlyphData.containsKey(name) ? '$petalumaPrefix$name' : name;
+
+  /// [run] mit der Notenschrift [f] ausführen (danach gilt wieder die vorige).
+  static T withFont<T>(String f, T Function() run) {
+    final old = font;
+    font = f;
+    try {
+      return run();
+    } finally {
+      font = old;
+    }
+  }
+
+  static String get petalumaVersion => _petalumaFontVersion;
 
   static bool has(String name) => _glyphData.containsKey(name);
 
   static Iterable<String> get names => _glyphData.keys;
 
   /// Grundwert aus der Schrift, z. B. `stemThickness`.
-  static double engraving(String key, [double fallback = 0.13]) => _engravingDefaults[key] ?? fallback;
+  static double engraving(String key, [double fallback = 0.13]) =>
+      (font == 'petaluma' ? _petalumaEngravingDefaults[key] : null) ?? _engravingDefaults[key] ?? fallback;
 }
