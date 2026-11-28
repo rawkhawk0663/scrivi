@@ -144,6 +144,17 @@ void main() {
   );
 
   group('Klangsammlung', () {
+    test('Eigene Sammlung über der mitgelieferten; unlesbare Dateien werden übergangen', () {
+      final top = SoundFont.parse(_tinySf2());
+      final both = SoundFont.layered([sf, top]);
+      expect(both.presets.length, sf.presets.length);
+      // Klänge kommen aus der oberen Sammlung, ihre Samples bleiben dort
+      expect(both.preset(0, 27)!.regions.first.data, same(top.samples));
+      final parsed = SoundFont.parseLayers([_tinySf2(), Uint8List.fromList([1, 2, 3])]);
+      expect(parsed, isNotNull);
+      expect(SoundFont.parseLayers([Uint8List(4)]), isNull);
+    });
+
     test('Presets lesen und passend wählen', () {
       expect(sf.presets.map((p) => p.name), containsAll(['Gitarre', 'Drums']));
       // Verzerrte Gitarre nimmt die cleane, unbekannte Gitarre ebenso

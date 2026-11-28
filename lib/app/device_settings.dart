@@ -7,6 +7,7 @@ import 'package:scrivi_core/scrivi_core.dart' as core;
 
 import 'error_log.dart';
 import 'l10n.dart';
+import 'sounds.dart';
 
 /// Einstellungen, die nur für dieses Gerät gelten (nie abgeglichen):
 /// Darstellung und Sprache. Liegen in `<Datenordner>/einstellungen.json`.
@@ -18,6 +19,8 @@ class DeviceSettings {
     showTools.value = data['werkzeuge'] as bool? ?? true;
     showFretboard.value = data['griffbrett'] as bool? ?? true;
     showPiano.value = data['klaviatur'] as bool? ?? true;
+    soundFont.value = data['klangsammlung'] as String?;
+    Sounds.setCustom(soundFont.value);
     showTracks.value = data['spuren'] as bool? ?? true;
     showInspector.value = data['eigenschaften'] as bool? ?? true;
     final th = data['spurenhoehe'];
@@ -64,6 +67,19 @@ class DeviceSettings {
   /// Klaviatur unten (bei Spuren ohne Saiten).
   final showPiano = ValueNotifier<bool>(true);
   Future<void> setShowPiano(bool v) => _set(showPiano, 'klaviatur', v);
+
+  /// Eigene Klangsammlung (Pfad einer SF2-Datei) über der mitgelieferten; null = keine.
+  final soundFont = ValueNotifier<String?>(null);
+  Future<void> setSoundFont(String? path) async {
+    soundFont.value = path;
+    Sounds.setCustom(path);
+    if (path == null) {
+      _data.remove('klangsammlung');
+    } else {
+      _data['klangsammlung'] = path;
+    }
+    await _save();
+  }
 
   /// Spur-Bahnen unten und Eigenschaften rechts eingeblendet.
   final showTracks = ValueNotifier<bool>(true);

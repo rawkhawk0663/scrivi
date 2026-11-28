@@ -133,15 +133,9 @@ class ScoreExport {
 
   /// Ganzes Stück als Tonspur (im Hintergrund gerechnet, mit der mitgelieferten Klangsammlung).
   Future<Uint8List> _wav() async {
-    final sounds = await Sounds.bytes();
+    final sounds = await Sounds.layers();
     final s = score;
-    return Isolate.run(() {
-      core.SoundFont? sf;
-      try {
-        sf = sounds == null ? null : core.SoundFont.parse(sounds);
-      } catch (_) {}
-      return core.Synth.mixdown(s, sounds: sf);
-    });
+    return Isolate.run(() => core.Synth.mixdown(s, sounds: core.SoundFont.parseLayers(sounds)));
   }
 
   /// Fenster zeigen und ausgeben.

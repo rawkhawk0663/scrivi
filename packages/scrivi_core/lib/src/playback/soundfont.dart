@@ -20,6 +20,24 @@ class SoundFont {
 
   Iterable<SfPreset> get presets => _presets.values;
 
+  /// Mehrere Sammlungen übereinander ([layers]: unterste zuerst). Ein Klang (Bank und Nummer)
+  /// kommt aus der obersten Sammlung, die ihn hat; die Samples bleiben in ihrer eigenen Sammlung.
+  static SoundFont layered(List<SoundFont> layers) {
+    if (layers.length == 1) return layers.single;
+    return SoundFont._(layers.last.samples, {for (final l in layers) ...l._presets});
+  }
+
+  /// Jede Datei lesen (unlesbare werden übergangen) und übereinanderlegen; null, wenn keine taugt.
+  static SoundFont? parseLayers(List<Uint8List> files) {
+    final fonts = <SoundFont>[];
+    for (final f in files) {
+      try {
+        fonts.add(parse(f));
+      } catch (_) {}
+    }
+    return fonts.isEmpty ? null : layered(fonts);
+  }
+
   static SoundFont parse(Uint8List bytes) {
     final d = ByteData.sublistView(bytes);
     String id(int o) => String.fromCharCodes(bytes.sublist(o, o + 4));
@@ -141,7 +159,7 @@ class SoundFont {
         if (inst >= instruments.length) continue;
         for (final (igens, si) in instruments[inst]) {
           if (si >= sampleHeaders.length) continue;
-          final r = SfRegion._(sampleHeaders[si], igens, pgens);
+          final r = SfRegion._(sampleHeaders[si], igens, pgens, smpl!);
           if (r.keyLo <= r.keyHi && r.velLo <= r.velHi) regions.add(r);
         }
       }
@@ -205,7 +223,7 @@ class SfSample {
 
 /// Eine Zone: Sample mit allen Werten (Instrument und Preset zusammengerechnet).
 class SfRegion {
-  SfRegion._(this.sample, Map<int, int> ig, Map<int, int> pg) {
+  SfRegion._(this.sample, Map<int, int> ig, Map<int, int> pg, this.data) {
     int s16(int v) => v >= 0x8000 ? v - 0x10000 : v;
     // Instrument: absolute Werte, Preset: wird dazugezählt
     int gen(int op, int def) => s16(ig[op] ?? def) + (pg.containsKey(op) ? s16(pg[op]!) : 0);
@@ -250,6 +268,9 @@ class SfRegion {
   }
 
   final SfSample sample;
+
+  /// Die Samples der Sammlung, aus der diese Zone stammt.
+  final Int16List data;
   late final int keyLo, keyHi, velLo, velHi;
   late final int start, end, loopStart, loopEnd;
 

@@ -233,7 +233,7 @@ class Synth {
     bool dead = false,
     bool harmonic = false,
   }) {
-    final data = sf.samples;
+    final data = r.data;
     final s = r.sample;
     final start = r.start, end = math.min(r.end, data.length);
     if (end - start < 4) return;

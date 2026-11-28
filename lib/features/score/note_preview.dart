@@ -23,7 +23,7 @@ class NotePreview {
       _ready = true;
       final voicing = core.Synth.voicingFor(track);
       final sounds = await Sounds.font();
-      final key = '${voicing.name}:${track.track.program}:${midis.join(',')}';
+      final key = '${Sounds.key}:${voicing.name}:${track.track.program}:${midis.join(',')}';
       var src = _cache[key];
       if (src == null) {
         // Akkord leicht gebrochen, wie angeschlagen

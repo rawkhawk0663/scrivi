@@ -423,11 +423,11 @@ class ScorePlayer extends ChangeNotifier {
     try {
       final soloud = await AudioEngine.use(this);
       final s = _score, tempo = _tempo;
-      final sounds = await Sounds.bytes();
+      final sounds = await Sounds.layers();
       // Was schon gerechnet ist, bleibt; nur geänderte Spuren neu
       final plan = _plan;
       final len = plan.duration + 2.5;
-      final keys = [for (final t in plan.tracks) _trackKey(t, len, sounds != null)];
+      final keys = [for (final t in plan.tracks) _trackKey(t, len, sounds.isEmpty ? '' : 'sf:${Sounds.key}')];
       final clickKey = _clickKey(plan, len);
       final missing = [
         for (var i = 0; i < keys.length; i++)
@@ -495,7 +495,7 @@ class ScorePlayer extends ChangeNotifier {
   }
 
   /// Kennung einer Tonspur nach allem, was ihren Klang bestimmt.
-  static int _trackKey(core.PlayTrack t, double len, bool sampled) {
+  static int _trackKey(core.PlayTrack t, double len, String sampled) {
     final tr = t.track;
     var h = Object.hash(tr.program, tr.percussion, Object.hashAll(tr.staff.tuning), len, sampled, t.notes.length);
     for (final n in t.notes) {
@@ -518,7 +518,7 @@ class ScorePlayer extends ChangeNotifier {
   static List<Uint8List> _render(
     core.Score score,
     double tempo,
-    Uint8List? sounds,
+    List<Uint8List> sounds,
     List<int> indices, {
     bool clicks = true,
   }) {
@@ -526,7 +526,7 @@ class ScorePlayer extends ChangeNotifier {
     final len = plan.duration + 2.5;
     core.SoundFont? sf;
     try {
-      sf = sounds == null || indices.isEmpty ? null : core.SoundFont.parse(sounds);
+      sf = sounds.isEmpty || indices.isEmpty ? null : core.SoundFont.parseLayers(sounds);
     } catch (_) {}
     return [
       for (final i in indices) core.Synth.wav(core.Synth.renderTrack(plan.tracks[i], len, sounds: sf)),
