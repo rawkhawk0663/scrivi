@@ -556,6 +556,43 @@ class ScoreEditor {
 
   /// Eine Note mit genau dieser Schreibweise (klingend) am Cursor schreiben, Saite und Bund nahe beim
   /// vorigen Bund, dann einen Schlag weiter (z. B. Tonleitern für Arbeitsblätter).
+  /// Mehrere Töne zugleich (MIDI-Keyboard): als Akkord am Cursor, jeder Ton auf einer eigenen Saite
+  /// nahe beim vorigen Bund, dann einen Schlag weiter. Beim Schlagzeug: die Instrumente dieser Tasten.
+  void inputHeardChord(List<int> midis) {
+    final list = midis.where((m) => m >= 0 && m <= 127).toSet().toList()..sort();
+    if (list.isEmpty) return;
+    if (_track.percussion) {
+      for (final k in list) {
+        if (!hasDrum(k)) inputDrum(k);
+      }
+      moveBeat(1);
+      return;
+    }
+    if (list.length == 1) return inputHeard(list.first);
+    final fifths = _score.masterBars[cursor.bar].key.fifths;
+    _begin();
+    final taken = <int>{};
+    var near = _previousNote()?.fret;
+    final notes = <Note>[];
+    for (final m in list) {
+      final place = _place(m, nearFret: near, taken: taken);
+      if (place != null) {
+        taken.add(place.$1);
+        near ??= place.$2;
+      }
+      notes.add(
+        Note(
+          pitch: Pitch.fromMidi(m, fifths: fifths < 0 ? -1 : 1),
+          string: place?.$1,
+          fret: place?.$2,
+        ),
+      );
+    }
+    _writeNotes(notes);
+    _done();
+    moveBeat(1);
+  }
+
   /// [string]/[fret]: Saite und Bund vorgeben (sonst sucht Scrivi selbst).
   void inputPitch(Pitch concert, {int? string, int? fret}) {
     final midi = concert.midi;

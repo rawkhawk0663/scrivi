@@ -21,6 +21,10 @@ abstract class ToolHost {
   bool get micOn;
   Future<void> toggleMic();
 
+  /// MIDI-Keyboard: gespielte Tasten (auch Akkorde) werden an den Cursor geschrieben.
+  bool get midiOn;
+  Future<void> toggleMidi();
+
   Future<void> editChord();
   Future<void> editText();
   Future<void> editLyrics();
@@ -469,6 +473,15 @@ final List<ToolDef> allTools = [
     shortcut: 'M',
     keywords: const ['mikrofon', 'microphone', 'vorspielen', 'spielen', 'hören', 'tonerkennung', 'listen'],
     run: (h) => h.toggleMic(),
+  ),
+  ToolDef(
+    id: 'midi',
+    group: ToolGroup.notes,
+    look: const IconLook(Icons.piano_rounded),
+    de: 'MIDI-Keyboard: Töne und Akkorde über die Tasten schreiben',
+    en: 'MIDI keyboard: write notes and chords from the keys',
+    keywords: const ['midi', 'keyboard', 'klavier', 'piano', 'tasten', 'keys', 'usb'],
+    run: (h) => h.toggleMidi(),
   ),
 
   for (var v = 0; v < 4; v++)
@@ -1387,6 +1400,7 @@ class ToolButton extends StatelessWidget {
     final active = switch (tool.id) {
       'pen' => host.penNotes,
       'mic' => host.micOn,
+      'midi' => host.midiOn,
       _ => tool.active?.call(e) ?? false,
     };
     final fg = active ? scheme.onPrimary : (enabled ? Theme.of(context).colorScheme.onSurface : c.muted.withAlpha(110));

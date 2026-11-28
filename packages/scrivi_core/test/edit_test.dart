@@ -645,4 +645,17 @@ void main() {
     e.inputDrum(36);
     expect(e.currentBeat!.isRest, isTrue);
   });
+
+  test('MIDI-Keyboard: Akkord auf eigenen Saiten, dann weiter; einzelner Ton wie gehört', () {
+    final e = ScoreEditor(ScoreEditor.newScore(bars: 2));
+    e.duration = const NoteDuration(NoteValue.quarter);
+    e.inputHeardChord([48, 52, 55]); // C-Dur
+    final chord = e.beatsOf(0).first.notes;
+    expect(chord.map((n) => n.pitch.midi), [48, 52, 55]);
+    expect(chord.map((n) => n.string).toSet(), hasLength(3));
+    expect(e.cursor.beat, 1);
+    e.inputHeardChord([60]);
+    expect(e.beatsOf(0)[1].notes.single.pitch.midi, 60);
+    expect(e.cursor.beat, 2);
+  });
 }

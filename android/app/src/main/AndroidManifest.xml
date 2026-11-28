@@ -1,8 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Internet: nur für „Nach Updates suchen“ (später auch der Dropbox-Abgleich). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Mikrofon: Noten vorspielen (wird nur ausgewertet, nie aufgenommen oder gespeichert). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- MIDI-Keyboard: nützlich, aber nicht nötig (Scrivi läuft auch auf Geräten ohne MIDI). -->
+    <uses-feature android:name="android.software.midi" android:required="false" tools:replace="android:required" />
     <application
         android:label="Scrivi"
         android:name="${applicationName}"

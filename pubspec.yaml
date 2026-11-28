@@ -29,6 +29,7 @@ dependencies:
   scrivi_core:
     path: packages/scrivi_core
   pdf: ^3.13.0
+  flutter_midi_command: ^1.4.0
 
 dev_dependencies:
   flutter_test:

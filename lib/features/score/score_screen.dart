@@ -13,6 +13,7 @@ import '../../app/device_settings.dart';
 import '../../app/error_log.dart';
 import '../../app/l10n.dart';
 import '../../app/mic_listener.dart';
+import '../../app/midi_input.dart';
 import '../../app/theme.dart';
 import '../../app/window_buttons.dart';
 
@@ -718,6 +719,60 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) cb(title);
     });
+  }
+
+  // ───────────────────────── MIDI-Keyboard ─────────────────────────
+
+  bool _midiOn = false;
+  StreamSubscription<int>? _midiSub;
+  final _midiPending = <int>[];
+  Timer? _midiTimer;
+
+  /// Zuletzt gespielte Tasten (für die Anzeige oben).
+  final _midiHeard = ValueNotifier<List<int>>(const []);
+
+  @override
+  bool get midiOn => _midiOn;
+
+  @override
+  Future<void> toggleMidi() async {
+    if (_midiOn) return _stopMidi();
+    setState(() => _midiOn = true);
+    final ok = await MidiInput.instance.use();
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _midiOn = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('MIDI geht auf diesem Gerät nicht.', 'MIDI does not work on this device.'))),
+      );
+      return;
+    }
+    _midiSub = MidiInput.instance.notes.listen(_onMidiNote);
+  }
+
+  /// Tasten, die kurz nacheinander kommen (60 ms), sind ein Akkord.
+  void _onMidiNote(int midi) {
+    if (!widget.active || (_player?.playing ?? false)) return;
+    _midiPending.add(midi);
+    _midiTimer?.cancel();
+    _midiTimer = Timer(const Duration(milliseconds: 60), () {
+      final keys = List<int>.of(_midiPending)..sort();
+      _midiPending.clear();
+      if (!mounted || keys.isEmpty) return;
+      _midiHeard.value = keys;
+      apply((e) => e.inputHeardChord(keys));
+    });
+  }
+
+  Future<void> _stopMidi() async {
+    if (!_midiOn) return;
+    _midiTimer?.cancel();
+    _midiPending.clear();
+    await _midiSub?.cancel();
+    _midiSub = null;
+    _midiHeard.value = const [];
+    if (mounted) setState(() => _midiOn = false);
+    await MidiInput.instance.done();
   }
 
   @override
@@ -1549,6 +1604,11 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     _warmTimer?.cancel();
     _micSub?.cancel();
     _mic?.dispose();
+    if (_midiOn) {
+      _midiTimer?.cancel();
+      _midiSub?.cancel();
+      unawaited(MidiInput.instance.done());
+    }
     _heard.dispose();
     _flushSave();
     _cursorTick.dispose();
@@ -1800,6 +1860,28 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
                         apply((e) => e.setCursor(0, 0));
                       },
               ),
+              if (_midiOn)
+                ValueListenableBuilder<List<String>>(
+                  valueListenable: MidiInput.instance.devices,
+                  builder: (context, names, _) => ValueListenableBuilder<List<int>>(
+                    valueListenable: _midiHeard,
+                    builder: (context, keys, _) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: ActionChip(
+                        avatar: Icon(Icons.piano_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
+                        label: Text(
+                          names.isEmpty
+                              ? tr('Kein MIDI-Gerät', 'No MIDI device')
+                              : keys.isEmpty
+                              ? names.first
+                              : keys.map((m) => '${stringNoteName(m)}${m ~/ 12 - 1}').join(' '),
+                        ),
+                        tooltip: tr('MIDI-Keyboard ausschalten', 'Switch the MIDI keyboard off'),
+                        onPressed: toggleMidi,
+                      ),
+                    ),
+                  ),
+                ),
               if (p != null)
                 ListenableBuilder(
                   listenable: p,
