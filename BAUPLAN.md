@@ -453,6 +453,7 @@ Anfassern; jedes Element hängt an einem Anker, angezeigt werden die Abstände w
 - Partitur für die Band ✅ (28. November 2026): Klammern um Instrumentgruppen, geschweifte Klammer
   um Instrumente mit zwei Notenzeilen, leere Spuren pro Zeile ausblenden. Einzelstimmen mit eigenem
   Layout ✅ (Umbrüche und Verschiebungen pro Ansicht).
+- Bindebögen ✅ und Klaviatur zum Antippen ✅ (28. November 2026).
 - MIDI-Keyboard ✅ (28. November 2026): ein Keyboard am USB-Anschluss schreibt Töne an den Cursor;
   Tasten, die zusammen angeschlagen werden, werden ein Akkord (je Ton eine eigene Saite).
 

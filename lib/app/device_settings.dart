@@ -17,6 +17,7 @@ class DeviceSettings {
     scoreView.value = ScoreView.fromName(data['ansicht'] as String?);
     showTools.value = data['werkzeuge'] as bool? ?? true;
     showFretboard.value = data['griffbrett'] as bool? ?? true;
+    showPiano.value = data['klaviatur'] as bool? ?? true;
     showTracks.value = data['spuren'] as bool? ?? true;
     showInspector.value = data['eigenschaften'] as bool? ?? true;
     final th = data['spurenhoehe'];
@@ -59,6 +60,10 @@ class DeviceSettings {
   /// Werkzeugspalte links und Griffbrett unten eingeblendet.
   final showTools = ValueNotifier<bool>(true);
   final showFretboard = ValueNotifier<bool>(true);
+
+  /// Klaviatur unten (bei Spuren ohne Saiten bzw. wenn das Griffbrett aus ist).
+  final showPiano = ValueNotifier<bool>(true);
+  Future<void> setShowPiano(bool v) => _set(showPiano, 'klaviatur', v);
 
   /// Spur-Bahnen unten und Eigenschaften rechts eingeblendet.
   final showTracks = ValueNotifier<bool>(true);

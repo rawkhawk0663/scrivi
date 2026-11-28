@@ -658,4 +658,24 @@ void main() {
     expect(e.beatsOf(0)[1].notes.single.pitch.midi, 60);
     expect(e.cursor.beat, 2);
   });
+
+  test('Klaviatur: Taste wie geschrieben, Schreibweise nach Tonart, Akkord mit addToChord', () {
+    final e = ScoreEditor(ScoreEditor.newScore(kind: NewPieceKind.leadSheet, bars: 2));
+    e.inputKey(60);
+    expect(e.currentBeat!.notes.single.pitch.midi, 60);
+    e.inputKey(64, addToChord: true);
+    expect(e.currentBeat!.notes.map((n) => n.pitch.midi), [60, 64]);
+    expect(e.cursor.beat, 0);
+    // Gitarre: geschrieben eine Oktave höher als klingend
+    final g = ScoreEditor(ScoreEditor.newScore(bars: 2));
+    g.inputKey(64);
+    final n = g.currentBeat!.notes.single;
+    expect(n.pitch.midi, 52);
+    expect(g.viewMidi(n, 0), 64);
+    // F-Dur: die schwarze Taste zwischen A und H ist B (nicht Ais)
+    e.setKey(const KeySignature(-1));
+    e.moveBeat(1);
+    e.inputKey(70);
+    expect(e.currentBeat!.notes.single.pitch.alter, -1);
+  });
 }

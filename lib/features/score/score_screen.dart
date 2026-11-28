@@ -37,6 +37,7 @@ import 'fretboard.dart';
 import 'inspector.dart';
 import 'layout_mode.dart';
 import 'note_preview.dart';
+import 'piano_keys.dart';
 import 'pen_gestures.dart';
 import 'quick_input.dart';
 import 'score_painter.dart';
@@ -935,6 +936,10 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
             check(tr('Griffbrett unten', 'Fretboard at the bottom'), s.showFretboard.value, () {
               s.setShowFretboard(!s.showFretboard.value);
             }),
+          if (!(_editor?.score.tracks[_track].percussion ?? false))
+            check(tr('Klaviatur unten', 'Piano keyboard at the bottom'), s.showPiano.value, () {
+              s.setShowPiano(!s.showPiano.value);
+            }),
           check(tr('Spuren unten', 'Tracks at the bottom'), s.showTracks.value, () {
             s.setShowTracks(!s.showTracks.value);
           }),
@@ -1635,6 +1640,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     final listen = <Listenable>[
       ?settings?.showTools,
       ?settings?.showFretboard,
+      ?settings?.showPiano,
       ?settings?.openToolGroups,
       ?settings?.showTracks,
       ?settings?.cursorStrip,
@@ -1679,6 +1685,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     final s = _settings;
     final showTools = s?.showTools.value ?? true;
     final showFretboard = (s?.showFretboard.value ?? true) && e.stringed;
+    final showPiano = (s?.showPiano.value ?? true) && !showFretboard && !e.score.tracks[e.track].percussion;
     final open = {
       for (final g in ToolGroup.values)
         if ((s?.openToolGroups.value ?? const {'notes', 'guitar', 'quick'}).contains(g.name)) g,
@@ -1740,6 +1747,13 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
               if (showFretboard) ...[
                 Divider(height: 1, thickness: 1, color: c.line),
                 Fretboard(editor: e, onTap: _onFret),
+              ],
+              if (showPiano) ...[
+                Divider(height: 1, thickness: 1, color: c.line),
+                PianoKeys(
+                  editor: e,
+                  onKey: (m, chord) => apply((e) => e.inputKey(m, addToChord: chord), sound: true),
+                ),
               ],
             ],
           ),

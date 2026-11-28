@@ -968,6 +968,32 @@ class ScoreEditor {
     return p.diatonic - 7 * _ottavaHere;
   }
 
+  /// Klaviatur: Taste [midi], wie sie in der Ansicht geschrieben steht (Schreibweise nach der
+  /// Tonart). [addToChord]: zum Akkord am Cursor dazu. Der Cursor bleibt (wie bei A–G).
+  void inputKey(int midi, {bool addToChord = false}) {
+    if (_track.percussion || midi < 0 || midi > 127) return;
+    _begin();
+    final key = _viewKey(cursor.bar);
+    Pitch? spelled;
+    for (var step = 0; step < 7; step++) {
+      final p = Pitch(step, key.alterFor(step), 4);
+      if ((p.midi - midi) % 12 == 0) spelled = Pitch.fromMidiSpelled(midi, step, p.alter);
+    }
+    var p = spelled ?? Pitch.fromMidi(midi, fifths: key.fifths);
+    // Unter einer 8va-Linie gilt die Taste als geschrieben, klingt also höher
+    if (_ottavaHere != 0) p = p.octaves(_ottavaHere);
+    _inputWritten(p, addToChord);
+    _done();
+  }
+
+  /// Tonhöhe einer Note, wie sie in der Ansicht geschrieben steht (für die Klaviatur;
+  /// [ottava] des Schlags: unter 8va steht sie eine Oktave tiefer).
+  int viewMidi(Note n, int bar, {int ottava = 0}) {
+    var p = n.shownFor(_track.transposeSemitones);
+    if (viewShift != 0) p = p.transposedBy(viewShift, fifths: _score.masterBars[bar].key.fifths);
+    return p.midi - 12 * ottava;
+  }
+
   void _inputWritten(Pitch best, bool addToChord) {
     final b = currentBeat;
     if (addToChord && b != null && !b.isRest) {
