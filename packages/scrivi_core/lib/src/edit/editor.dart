@@ -1604,10 +1604,53 @@ class ScoreEditor {
 
   // ───────────────────────── Layout: Verschieben ─────────────────────────
 
-  /// Wie weit ein Element von Hand verschoben ist.
+  /// Ansicht, deren Layout die Befehle zum Verschieben und Umbrechen ändern ('score' = Partitur,
+  /// 'part0', 'part1' … = Einzelstimme der Spur). Die App setzt sie beim Wechsel der Ansicht.
+  String layoutView = 'part0';
+
+  /// Die Ansicht bekommt ihr eigenes Layout: beim ersten Ändern eine Kopie des gemeinsamen.
+  void _ownLayout() {
+    final v = layoutView;
+    if (_score.ownLayouts.contains(v)) return;
+    final mbs = _score.masterBars;
+    for (var i = 0; i < mbs.length; i++) {
+      final mb = mbs[i];
+      mbs[i] = mb.copyWith(
+        viewBreaks: {
+          for (final e in mb.viewBreaks.entries)
+            if (e.key != v) e.key: e.value,
+          if (mb.breakAfter != 0) v: mb.breakAfter,
+        },
+        viewNudges: {
+          for (final e in mb.viewNudges.entries)
+            if (e.key != v) e.key: e.value,
+          if (mb.nudges.isNotEmpty) v: {...mb.nudges},
+        },
+      );
+    }
+    _score.viewNudges[v] = {..._score.nudges};
+    _score.ownLayouts.add(v);
+  }
+
+  /// Umbruch nach Takt [bar] in der Ansicht [layoutView].
+  int _breakOf(int bar) => _score.breakAt(layoutView, bar);
+
+  void _setBreakOf(int bar, int kind) {
+    final mb = _score.masterBars[bar];
+    _score.masterBars[bar] = mb.copyWith(
+      viewBreaks: {
+        for (final e in mb.viewBreaks.entries)
+          if (e.key != layoutView) e.key: e.value,
+        if (kind != 0) layoutView: kind,
+      },
+    );
+  }
+
+  /// Wie weit ein Element von Hand verschoben ist (Kopf, Zeilen, Formteile und Tempo in der Ansicht
+  /// [layoutView]; Zeichen an Schlägen gelten überall).
   Nudge nudgeOf(LayoutRef ref) {
-    if (ref.bar == null) return _score.nudges[ref.key] ?? Nudge.zero;
-    if (ref.beat == null) return _score.masterBars[ref.bar!].nudges[ref.key] ?? Nudge.zero;
+    if (ref.bar == null) return _score.headNudge(layoutView, ref.key);
+    if (ref.beat == null) return _score.barNudge(layoutView, ref.bar!, ref.key);
     final b = _beatAt(ref);
     return b?.nudges[ref.key] ?? Nudge.zero;
   }
@@ -1636,14 +1679,14 @@ class ScoreEditor {
 
     if (ref.bar != null && ref.beat != null && _beatAt(ref) == null) return;
     _begin();
+    final v = layoutView;
     if (ref.bar == null) {
-      final m = put(_score.nudges);
-      _score.nudges
-        ..clear()
-        ..addAll(m);
+      _ownLayout();
+      _score.viewNudges[v] = put(_score.viewNudges[v] ?? const {});
     } else if (ref.beat == null) {
+      _ownLayout();
       final mb = _score.masterBars[ref.bar!];
-      _score.masterBars[ref.bar!] = mb.copyWith(nudges: put(mb.nudges));
+      _score.masterBars[ref.bar!] = mb.copyWith(viewNudges: {...mb.viewNudges, v: put(mb.viewNudges[v] ?? const {})});
     } else {
       final beats = _score.tracks[ref.track ?? track].bars[ref.bar!].voices[ref.voice ?? 0].beats;
       beats[ref.beat!] = beats[ref.beat!].copyWith(nudges: put(beats[ref.beat!].nudges));
@@ -1659,79 +1702,96 @@ class ScoreEditor {
     revision++;
   }
 
-  /// Alle von Hand verschobenen Zeilen zurück an ihren Platz.
+  /// Alle von Hand verschobenen Zeilen zurück an ihren Platz (in dieser Ansicht).
   void clearSystemNudges() {
-    if (!_score.masterBars.any((m) => m.nudges.containsKey('system'))) return;
+    final n = _score.masterBars.length;
+    if (!List.generate(n, (i) => _score.barNudge(layoutView, i, 'system')).any((x) => !x.isZero)) return;
     _begin();
-    for (var i = 0; i < _score.masterBars.length; i++) {
+    _ownLayout();
+    final v = layoutView;
+    for (var i = 0; i < n; i++) {
       final mb = _score.masterBars[i];
-      if (!mb.nudges.containsKey('system')) continue;
-      _score.masterBars[i] = mb.copyWith(nudges: {...mb.nudges}..remove('system'));
+      final own = mb.viewNudges[v];
+      if (own == null || !own.containsKey('system')) continue;
+      _score.masterBars[i] = mb.copyWith(
+        viewNudges: {
+          ...mb.viewNudges,
+          v: {...own}..remove('system'),
+        },
+      );
     }
     _done();
   }
 
   /// Umbruch nach Takt [bar] setzen (0 automatisch, 1 neue Zeile, 2 neue Seite, −1 mit dem nächsten zusammen).
   void setBreak(int bar, int kind) {
-    if (bar < 0 || bar >= _score.masterBars.length || _score.masterBars[bar].breakAfter == kind) return;
+    if (bar < 0 || bar >= _score.masterBars.length || _breakOf(bar) == kind) return;
     _begin();
-    _score.masterBars[bar] = _score.masterBars[bar].copyWith(breakAfter: kind);
+    _ownLayout();
+    _setBreakOf(bar, kind);
     _done();
   }
 
   /// Einen Takt mehr auf die Zeile, die mit Takt [last] endet: der erste Takt der nächsten Zeile
   /// (die bis [nextLast] reicht) kommt herauf. Die Zeilen danach bleiben, wie sie sind.
   void lineMore(int last, int nextLast) {
-    final mbs = _score.masterBars;
-    if (last + 1 >= mbs.length || nextLast <= last || nextLast >= mbs.length) return;
+    final n = _score.masterBars.length;
+    if (last + 1 >= n || nextLast <= last || nextLast >= n) return;
     _begin();
-    final page = mbs[last].breakAfter == 2;
-    mbs[last] = mbs[last].copyWith(breakAfter: -1);
+    _ownLayout();
+    final page = _breakOf(last) == 2;
+    _setBreakOf(last, -1);
     // Die Zeile endet jetzt nach dem herübergeholten Takt (eine neue Seite bleibt nach der Zeile)
-    mbs[last + 1] = mbs[last + 1].copyWith(breakAfter: page ? 2 : 1);
+    _setBreakOf(last + 1, page ? 2 : 1);
     // Die nächste Zeile endet weiterhin dort, wo sie bisher endete
-    if (nextLast > last + 1 && mbs[nextLast].breakAfter < 1) {
-      mbs[nextLast] = mbs[nextLast].copyWith(breakAfter: 1);
-    }
+    if (nextLast > last + 1 && _breakOf(nextLast) < 1) _setBreakOf(nextLast, 1);
     _done();
   }
 
   /// Einen Takt weniger auf der Zeile [first]..[last]: der letzte Takt wandert an den Anfang der
   /// nächsten Zeile (die bis [nextLast] reicht; null = es gibt keine, dann entsteht eine neue).
   void lineLess(int first, int last, int? nextLast) {
-    final mbs = _score.masterBars;
-    if (last <= first || last >= mbs.length) return;
+    final n = _score.masterBars.length;
+    if (last <= first || last >= n) return;
     _begin();
-    final page = mbs[last].breakAfter == 2;
-    mbs[last - 1] = mbs[last - 1].copyWith(breakAfter: page ? 2 : 1);
-    if (nextLast != null && nextLast > last && nextLast < mbs.length) {
+    _ownLayout();
+    final page = _breakOf(last) == 2;
+    _setBreakOf(last - 1, page ? 2 : 1);
+    if (nextLast != null && nextLast > last && nextLast < n) {
       // Die nächste Zeile behält ihre Takte und nimmt den gewanderten dazu
       for (var b = last; b < nextLast; b++) {
-        mbs[b] = mbs[b].copyWith(breakAfter: -1);
+        _setBreakOf(b, -1);
       }
-      if (mbs[nextLast].breakAfter < 1) mbs[nextLast] = mbs[nextLast].copyWith(breakAfter: 1);
-    } else if (mbs[last].breakAfter != 0) {
-      mbs[last] = mbs[last].copyWith(breakAfter: 0);
+      if (_breakOf(nextLast) < 1) _setBreakOf(nextLast, 1);
+    } else if (_breakOf(last) != 0) {
+      _setBreakOf(last, 0);
     }
     _done();
   }
 
   /// Neue Seite nach der Zeile, die mit Takt [last] endet (ein/aus; aus = die Zeile endet trotzdem dort).
   void togglePageAfter(int last) {
-    final mbs = _score.masterBars;
-    if (last < 0 || last >= mbs.length) return;
+    if (last < 0 || last >= _score.masterBars.length) return;
     _begin();
-    mbs[last] = mbs[last].copyWith(breakAfter: mbs[last].breakAfter == 2 ? 1 : 2);
+    _ownLayout();
+    _setBreakOf(last, _breakOf(last) == 2 ? 1 : 2);
     _done();
   }
 
   /// Alle Verschiebungen und von Hand gesetzten Umbrüche im Stück zurücksetzen.
   void resetAllNudges() {
     _begin();
-    _score.nudges.clear();
+    // Kopf, Zeilen, Formteile, Tempo und Umbrüche: in dieser Ansicht zurück auf den Grundwert
+    _ownLayout();
+    final v = layoutView;
+    _score.viewNudges.remove(v);
     for (var i = 0; i < _score.masterBars.length; i++) {
-      if (_score.masterBars[i].nudges.isNotEmpty || _score.masterBars[i].breakAfter != 0) {
-        _score.masterBars[i] = _score.masterBars[i].copyWith(nudges: const {}, breakAfter: 0);
+      final mb = _score.masterBars[i];
+      if (mb.viewNudges.containsKey(v) || mb.viewBreaks.containsKey(v)) {
+        _score.masterBars[i] = mb.copyWith(
+          viewNudges: {...mb.viewNudges}..remove(v),
+          viewBreaks: {...mb.viewBreaks}..remove(v),
+        );
       }
     }
     for (final t in _score.tracks) {
@@ -2399,9 +2459,37 @@ class ScoreEditor {
     if (_score.tracks.length <= 1 || index < 0 || index >= _score.tracks.length) return;
     _begin();
     _score.tracks.removeAt(index);
+    _shiftPartLayouts(index);
     if (track >= _score.tracks.length || track > index) track = math.max(0, track - 1);
     anchor = null;
     _done();
+  }
+
+  /// Spur [removed] ist weg: das Layout ihrer Einzelstimme verschwindet, die der folgenden Spuren
+  /// rücken eine Nummer nach vorne ('part3' → 'part2').
+  void _shiftPartLayouts(int removed) {
+    String? moved(String v) {
+      final m = RegExp(r'^part(\d+)$').firstMatch(v);
+      if (m == null) return v;
+      final n = int.parse(m.group(1)!);
+      if (n == removed) return null;
+      return n > removed ? 'part${n - 1}' : v;
+    }
+
+    Map<String, T> remap<T>(Map<String, T> m) => {for (final e in m.entries) ?moved(e.key): e.value};
+    final own = {for (final v in _score.ownLayouts) ?moved(v)};
+    _score.ownLayouts
+      ..clear()
+      ..addAll(own);
+    final head = remap(_score.viewNudges);
+    _score.viewNudges
+      ..clear()
+      ..addAll(head);
+    for (var i = 0; i < _score.masterBars.length; i++) {
+      final mb = _score.masterBars[i];
+      if (mb.viewBreaks.isEmpty && mb.viewNudges.isEmpty) continue;
+      _score.masterBars[i] = mb.copyWith(viewBreaks: remap(mb.viewBreaks), viewNudges: remap(mb.viewNudges));
+    }
   }
 
   static (String, List<int>, Clef, int, int) _kindDefaults(NewPieceKind kind) => switch (kind) {

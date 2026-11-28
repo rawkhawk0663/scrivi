@@ -176,7 +176,11 @@ class LayoutBar extends StatelessWidget {
     this.onPageSetup,
     this.spaceMm = 1.75,
     this.allLines,
+    this.viewName,
   });
+
+  /// Gestaltete Ansicht („Partitur“, „Stimme: Gitarre“), null = nur eine Spur.
+  final String? viewName;
 
   /// Alle Zeilen gewählt (sonst null).
   final LayoutControl? allLines;
@@ -249,6 +253,13 @@ class LayoutBar extends StatelessWidget {
           children: [
             Icon(Icons.open_with_rounded, size: 18, color: scheme.primary),
             const SizedBox(width: 10),
+            if (viewName != null) ...[
+              Text(
+                viewName!,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.primary),
+              ),
+              const SizedBox(width: 12),
+            ],
             if (allLines != null)
               ..._allLines(context, allLines!)
             else if (h == null)

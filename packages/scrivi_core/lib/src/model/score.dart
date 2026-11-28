@@ -33,8 +33,38 @@ class Score {
     Map<String, Nudge>? nudges,
     this.pageSetup = PageSetup.standard,
     this.voltiId,
+    Map<String, Map<String, Nudge>>? viewNudges,
+    Set<String>? ownLayouts,
   }) : tempos = tempos ?? [],
-       nudges = nudges ?? {};
+       nudges = nudges ?? {},
+       viewNudges = viewNudges ?? {},
+       ownLayouts = ownLayouts ?? {};
+
+  /// Ansichten mit eigenem Layout ('score' = Partitur, 'part0', 'part1' … = Einzelstimme der Spur).
+  /// Für alle übrigen gilt das gemeinsame Layout ([nudges], [MasterBar.breakAfter], [MasterBar.nudges]).
+  final Set<String> ownLayouts;
+
+  /// Verschobene Angaben im Kopf und Fuss pro Ansicht mit eigenem Layout.
+  final Map<String, Map<String, Nudge>> viewNudges;
+
+  /// Umbruch nach Takt [bar] in der Ansicht [view].
+  int breakAt(String view, int bar) {
+    final mb = masterBars[bar];
+    return ownLayouts.contains(view) ? (mb.viewBreaks[view] ?? 0) : mb.breakAfter;
+  }
+
+  /// Verschiebung von 'system', 'section' oder 'tempo' am Takt [bar] in der Ansicht [view].
+  Nudge barNudge(String view, int bar, String key) {
+    final mb = masterBars[bar];
+    final own = ownLayouts.contains(view) ? mb.viewNudges[view] : mb.nudges;
+    return own?[key] ?? Nudge.zero;
+  }
+
+  /// Verschiebung einer Angabe im Kopf oder Fuss (oder des Felds der Griffbilder) in der Ansicht [view].
+  Nudge headNudge(String view, String key) {
+    final own = ownLayouts.contains(view) ? viewNudges[view] : nudges;
+    return own?[key] ?? Nudge.zero;
+  }
 
   /// Kennung in Volti (gesetzt beim ersten „An Volti senden“): Volti erkennt daran dasselbe Stück
   /// wieder und ersetzt es beim nächsten Senden, statt ein neues anzulegen.
@@ -81,6 +111,8 @@ class Score {
     nudges: nudges,
     pageSetup: pageSetup,
     voltiId: voltiId,
+    viewNudges: viewNudges,
+    ownLayouts: ownLayouts,
   );
 }
 
@@ -262,8 +294,17 @@ class MasterBar {
     this.swing = false,
     this.nudges = const {},
     this.breakAfter = 0,
+    this.viewBreaks = const {},
+    this.viewNudges = const {},
   }) : endings = endings ?? {},
        directions = directions ?? {};
+
+  /// Eigenes Layout einer Ansicht (siehe [Score.ownLayouts]): Umbruch nach diesem Takt pro Ansicht
+  /// ('score' = Partitur, 'part0', 'part1' … = Einzelstimme der Spur).
+  final Map<String, int> viewBreaks;
+
+  /// Verschiebungen ('section', 'tempo', 'system') pro Ansicht.
+  final Map<String, Map<String, Nudge>> viewNudges;
 
   /// Von Hand verschoben: 'section' (Formteil), 'tempo', 'system' (die Zeile, die mit diesem Takt beginnt).
   final Map<String, Nudge> nudges;
@@ -303,6 +344,8 @@ class MasterBar {
     bool? swing,
     Map<String, Nudge>? nudges,
     int? breakAfter,
+    Map<String, int>? viewBreaks,
+    Map<String, Map<String, Nudge>>? viewNudges,
   }) => MasterBar(
     time: time ?? this.time,
     key: key ?? this.key,
@@ -316,6 +359,8 @@ class MasterBar {
     swing: swing ?? this.swing,
     nudges: nudges ?? this.nudges,
     breakAfter: breakAfter ?? this.breakAfter,
+    viewBreaks: viewBreaks ?? this.viewBreaks,
+    viewNudges: viewNudges ?? this.viewNudges,
   );
 }
 

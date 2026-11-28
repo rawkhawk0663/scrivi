@@ -151,16 +151,15 @@ class ScoreEngraver {
       var w = _header(i, first);
       var count = 0;
       final fixed = options.barsPerLine;
-      final mbs = score.masterBars;
       while (i + count < n) {
         final add = _natural(i + count, count == 0);
-        final keep = count > 0 && mbs[i + count - 1].breakAfter == -1;
+        final keep = count > 0 && score.breakAt('score', i + count - 1) == -1;
         // Feste Zahl Takte pro Zeile, solange sie Platz haben
         if (fixed > 0 && count >= fixed && !keep) break;
         if (count > 0 && w + add > avail && !keep) break;
         w += add;
         count++;
-        if (mbs[i + count - 1].breakAfter >= 1) break; // neue Zeile von Hand
+        if (score.breakAt('score', i + count - 1) >= 1) break; // neue Zeile von Hand
       }
       out.add((i, i + count, first));
       i += count;
@@ -277,7 +276,7 @@ class ScoreEngraver {
         height += outs[k]!.bottom - outs[k]!.top + (k != vis.first ? staffGap : 0);
       }
       var top = firstOnPage ? y : y + systemGap;
-      final pageBreak = r > 0 && all[r - 1].first.measures.last.mb.breakAfter == 2;
+      final pageBreak = r > 0 && score.breakAt('score', all[r - 1].first.measures.last.index) == 2;
       if ((top + height > options.pageHeight - options.marginBottom || pageBreak) && !firstOnPage) {
         page = PageDisplay(
           options.pageWidth,

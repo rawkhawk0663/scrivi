@@ -231,7 +231,7 @@ void main() {
     expect(find('title').top, closeTo(title.top + 3, 0.01));
     // In der Datei und zurück
     final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
-    expect(back.nudges['title'], const Nudge(0, 3));
+    expect(back.headNudge('part0', 'title'), const Nudge(0, 3));
     expect(back.tracks[0].bars[0].voices[0].beats[0].nudges['chord'], const Nudge(1, -2));
     e.undo();
     expect(e.nudgeOf(title.ref), Nudge.zero);
@@ -307,7 +307,7 @@ void main() {
     expect(moved[1].top, closeTo(sys[1].top + 3, 0.01));
     expect(moved[0].top, closeTo(sys[0].top, 0.01));
     final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
-    expect(back.masterBars[sys[1].firstBar].nudges['system'], const Nudge(0, 3));
+    expect(back.barNudge('part0', sys[1].firstBar, 'system'), const Nudge(0, 3));
   });
 
   test('Schriften und Textgrössen: auf der Seite, gemessen, gespeichert', () {
@@ -359,7 +359,7 @@ void main() {
     e.setNudge(d.ref, const Nudge(5, 0));
     expect(handle('diagrams').left, closeTo(d.left + 5, 0.01));
     final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
-    expect(back.nudges['diagrams'], const Nudge(5, 0));
+    expect(back.headNudge('part0', 'diagrams'), const Nudge(5, 0));
   });
 
   test('Partitur: Klammern, geschweifte Klammer, leere Spuren ausblenden', () {
@@ -414,9 +414,12 @@ void main() {
     expect(pages.last.systems.first.top, closeTo(before.last.systems.first.top, 0.01));
     expect(ScriviFormat.decode(ScriviFormat.encode(e.score)).pageSetup.fillPages, isTrue);
     e.setNudge(LayoutRef('system', bar: s[1].firstBar), const Nudge(0, 2));
-    expect(e.score.masterBars[s[1].firstBar].nudges['system'], isNotNull);
+    expect(e.score.barNudge('part0', s[1].firstBar, 'system').isZero, isFalse);
     e.clearSystemNudges();
-    expect(e.score.masterBars.any((m) => m.nudges.containsKey('system')), isFalse);
+    expect(
+      List.generate(e.score.masterBars.length, (i) => e.score.barNudge('part0', i, 'system')).every((n) => n.isZero),
+      isTrue,
+    );
   });
 
   test('P.M. und let ring: ohne Tab über den Noten, zwei Reihen bei Überschneidung, verschiebbar', () {
@@ -448,6 +451,44 @@ void main() {
     final moved = labels(const LayoutOptions()).firstWhere((t) => t.text == 'P.M.');
     final before = page.items.whereType<TextItem>().firstWhere((t) => t.text == 'P.M.');
     expect(moved.y, closeTo(before.y - 2, 0.01));
+  });
+
+  test('Eigenes Layout pro Ansicht: Partitur und Einzelstimmen getrennt', () {
+    final e = ScoreEditor(ScoreEditor.newScore(kind: NewPieceKind.leadSheet, title: 'Band', bars: 40));
+    e.addTrack(NewPieceKind.bass);
+    e.addTrack(NewPieceKind.leadSheet);
+    List<(int, int)> lines(List<PageDisplay> pages) => [
+      for (final s in pages.expand((p) => p.systems))
+        if (s.track == null || s.track == 0) (s.firstBar, s.lastBar),
+    ];
+    List<(int, int)> part(int t) => lines(Engraver(e.score, trackIndex: t).layout().pages);
+    List<(int, int)> full() => lines(ScoreEngraver(e.score).layout().pages);
+    // Gemeinsames Layout (wie früher): ein Umbruch gilt überall
+    e.score.masterBars[1] = e.score.masterBars[1].copyWith(breakAfter: 1);
+    expect(part(0).first.$2, 1);
+    expect(full().first.$2, 1);
+    // In der Partitur einen Takt mehr: die Einzelstimmen bleiben
+    e.layoutView = 'score';
+    final f0 = full();
+    e.lineMore(f0[0].$2, f0[1].$2);
+    expect(full().first.$2, 2);
+    expect(part(0).first.$2, 1);
+    expect(part(1).first.$2, 1);
+    // Titel nur in der Stimme der zweiten Spur verschieben
+    e.layoutView = 'part1';
+    e.setNudge(LayoutRef('title'), const Nudge(0, 4));
+    expect(e.score.headNudge('part1', 'title'), const Nudge(0, 4));
+    expect(e.score.headNudge('part0', 'title'), Nudge.zero);
+    expect(e.score.headNudge('score', 'title'), Nudge.zero);
+    // Gespeichert und wieder gelesen
+    final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
+    expect(back.ownLayouts, containsAll(['score', 'part1']));
+    expect(back.breakAt('score', 1), -1);
+    expect(back.headNudge('part1', 'title'), const Nudge(0, 4));
+    // Erste Spur weg: das Layout der zweiten rückt nach
+    e.removeTrack(0);
+    expect(e.score.headNudge('part0', 'title'), const Nudge(0, 4));
+    expect(e.score.ownLayouts.contains('part1'), isFalse);
   });
 }
 

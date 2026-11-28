@@ -147,8 +147,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
         content: Text(
           tr(
             'Alle von Hand verschobenen Elemente und Zeilen kommen zurück an den Platz, den Scrivi wählt; '
-                'gesetzte Umbrüche werden aufgehoben.',
-            'All elements and lines you moved go back to the place Scrivi chooses; manual breaks are removed.',
+                'die Umbrüche dieser Ansicht werden aufgehoben.',
+            'All elements and lines you moved go back to the place Scrivi chooses; the breaks of this view are removed.',
           ),
         ),
         actions: [
@@ -248,6 +248,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       final options = _layoutOptions;
       // Eingaben in der Ansicht „transponiert“ zurückrechnen
       _editor?.viewShift = _transposed ? score.tracks[_track].instrumentKey : 0;
+      // Umbrüche und Verschiebungen gelten für diese Ansicht (Partitur oder Einzelstimme)
+      _editor?.layoutView = _fullScore && score.tracks.length > 1 ? 'score' : 'part$_track';
       final layout = _fullScore && score.tracks.length > 1
           ? core.ScoreEngraver(score, options: options, measurer: FlutterTextMeasurer()).layout()
           : core.Engraver(score, trackIndex: _track, options: options, measurer: FlutterTextMeasurer()).layout();
@@ -1661,6 +1663,11 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
                   layout: _layoutMode ? _layoutControl : null,
                   onLayoutDone: () => _setLayoutMode(false),
                   onLayoutResetAll: _resetAllNudges,
+                  layoutViewName: _fullScore && e.score.tracks.length > 1
+                      ? tr('Partitur', 'Full score')
+                      : (e.score.tracks.length > 1
+                            ? tr('Stimme: ${_trackName(_track)}', 'Part: ${_trackName(_track)}')
+                            : null),
                   onPageSetup: editPageSetup,
                   onLineChange: (op) => apply(op),
                 ),
@@ -2045,6 +2052,7 @@ class _PagesViewer extends StatefulWidget {
     this.layout,
     this.onLayoutDone,
     this.onLayoutResetAll,
+    this.layoutViewName,
     this.onPageSetup,
     this.onLineChange,
   });
@@ -2054,6 +2062,9 @@ class _PagesViewer extends StatefulWidget {
   final LayoutControl? layout;
   final VoidCallback? onLayoutDone;
   final VoidCallback? onLayoutResetAll;
+
+  /// Welche Ansicht im Layout gestaltet wird (Partitur oder Stimme; jede hat ihr eigenes Layout).
+  final String? layoutViewName;
   final VoidCallback? onPageSetup;
 
   /// Takte pro Zeile ändern (+/− am Ende jeder Zeile im Layout).
@@ -2944,6 +2955,7 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
                       return LayoutBar(
                         handle: h,
                         allLines: widget.layout!.allLines.value ? widget.layout : null,
+                        viewName: widget.layoutViewName,
                         drag: widget.layout!.drag.value,
                         onReset: () => h == null ? null : widget.layout!.onNudge(h.ref, core.Nudge.zero),
                         onResetAll: () => widget.onLayoutResetAll?.call(),

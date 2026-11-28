@@ -56,6 +56,13 @@ class ScriviFormat {
     'chordStyle': s.chordStyle.isStandard ? null : s.chordStyle.toJson(),
     'volti': s.voltiId,
     'nudges': _nudges(s.nudges),
+    'layouts': s.ownLayouts.isEmpty ? null : (s.ownLayouts.toList()..sort()),
+    'viewNudges': s.viewNudges.isEmpty
+        ? null
+        : {
+            for (final e in s.viewNudges.entries)
+              if (_nudges(e.value) != null) e.key: _nudges(e.value),
+          },
     'page': s.pageSetup.isStandard ? null : s.pageSetup.toJson(),
     'masterBars': [for (final m in s.masterBars) _masterBar(m)],
     'tracks': [for (final t in s.tracks) _track(t)],
@@ -104,7 +111,20 @@ class ScriviFormat {
     'swing': m.swing,
     'nudges': _nudges(m.nudges),
     'break': m.breakAfter == 0 ? null : m.breakAfter,
+    'views': _barViews(m),
   });
+
+  /// Eigenes Layout pro Ansicht an einem Takt: {"score": {"break": 1, "nudges": {...}}}.
+  static Map<String, dynamic>? _barViews(MasterBar m) {
+    final out = <String, dynamic>{};
+    for (final v in {...m.viewBreaks.keys, ...m.viewNudges.keys}) {
+      final b = m.viewBreaks[v] ?? 0;
+      final n = _nudges(m.viewNudges[v] ?? const {});
+      if (b == 0 && n == null) continue;
+      out[v] = {'break': b == 0 ? null : b, 'nudges': n}..removeWhere((_, x) => x == null);
+    }
+    return out.isEmpty ? null : out;
+  }
 
   static double _r(double v) => (v * 100).roundToDouble() / 100;
 
@@ -284,6 +304,11 @@ class ScriviFormat {
       chordStyle: ChordStyle.fromJson(j['chordStyle']),
       voltiId: j['volti'] is String ? j['volti'] as String : null,
       nudges: {..._readNudges(j['nudges'])},
+      ownLayouts: {
+        for (final v in _list(j['layouts']))
+          if (v is String) v,
+      },
+      viewNudges: {for (final e in _map(j['viewNudges']).entries) e.key: _readNudges(e.value)},
       pageSetup: PageSetup.fromJson(j['page']),
       tempos: [
         for (final t in _list(j['tempos']).map(_map))
@@ -319,6 +344,14 @@ class ScriviFormat {
       swing: _bool(m['swing']),
       nudges: _readNudges(m['nudges']),
       breakAfter: _int(m['break']).clamp(-1, 2),
+      viewBreaks: {
+        for (final e in _map(m['views']).entries)
+          if (_int(_map(e.value)['break']) != 0) e.key: _int(_map(e.value)['break']).clamp(-1, 2),
+      },
+      viewNudges: {
+        for (final e in _map(m['views']).entries)
+          if (_readNudges(_map(e.value)['nudges']).isNotEmpty) e.key: _readNudges(_map(e.value)['nudges']),
+      },
       directions: {
         for (final d in _list(m['directions']))
           if (Direction.values.any((x) => x.name == d)) _enum(Direction.values, d, Direction.fine),

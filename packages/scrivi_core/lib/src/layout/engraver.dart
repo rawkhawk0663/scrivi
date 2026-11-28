@@ -316,6 +316,9 @@ class Engraver {
   /// Teil einer Partitur (alle Spuren untereinander): ohne eigenen Kopf.
   bool _inScore = false;
 
+  /// Ansicht, deren Layout gilt: 'score' (Partitur) oder 'part0', 'part1' … (Einzelstimme dieser Spur).
+  String get _view => _inScore ? 'score' : 'part$trackIndex';
+
   /// Oberste Zeile der Partitur: nur dort Formteile, Tempo, Häuser, Sprünge, Taktnummern.
   bool _topStaff = true;
   late final bool _tab = (options.showTab || !options.showNotation) && _track.staff.isStringed;
@@ -794,16 +797,16 @@ class Engraver {
         count = math.min(count, _measures.length - i);
         // Von Hand gesetzte Umbrüche gehen vor
         for (var k = 0; k < count; k++) {
-          if (_measures[i + k].mb.breakAfter >= 1) {
+          if (score.breakAt(_view, _measures[i + k].index) >= 1) {
             count = k + 1;
             break;
           }
         }
-        while (i + count < _measures.length && _measures[i + count - 1].mb.breakAfter == -1) {
+        while (i + count < _measures.length && score.breakAt(_view, _measures[i + count - 1].index) == -1) {
           count++;
         }
         // Passt die Vorgabe nicht, weniger Takte nehmen.
-        while (count > 1 && _measures[i + count - 2].mb.breakAfter != -1) {
+        while (count > 1 && score.breakAt(_view, _measures[i + count - 2].index) != -1) {
           var w = header;
           for (var k = 0; k < count; k++) {
             w += _measureNatural(_measures[i + k], k == 0);
@@ -817,11 +820,11 @@ class Engraver {
         while (i + count < _measures.length) {
           final add = _measureNatural(_measures[i + count], count == 0);
           // Zusammengehaltene Takte bleiben in der Zeile, auch wenn es eng wird
-          final keep = count > 0 && _measures[i + count - 1].mb.breakAfter == -1;
+          final keep = count > 0 && score.breakAt(_view, _measures[i + count - 1].index) == -1;
           if (count > 0 && w + add > avail && !keep) break;
           w += add;
           count++;
-          if (_measures[i + count - 1].mb.breakAfter >= 1) break; // neue Zeile von Hand
+          if (score.breakAt(_view, _measures[i + count - 1].index) >= 1) break; // neue Zeile von Hand
         }
       }
       final s = _System(_measures.sublist(i, i + count))
@@ -900,7 +903,7 @@ class Engraver {
       prevKey = _keyOf(s.measures.last.mb);
       final height = out.bottom - out.top;
       var top = firstOnPage ? y : y + options.systemGap;
-      final pageBreak = si > 0 && systems[si - 1].measures.last.mb.breakAfter == 2;
+      final pageBreak = si > 0 && score.breakAt(_view, systems[si - 1].measures.last.index) == 2;
       if ((top + height > options.pageHeight - options.marginBottom || pageBreak) && !firstOnPage) {
         page = _newPage(options.pageWidth, options.pageHeight);
         pages.add(page);
@@ -1151,7 +1154,7 @@ class Engraver {
 
   /// Text im Kopf bzw. Fuss der Seite: mit Verschiebung aus dem Stück und Anfasser (Anker [ax], [ay]).
   void _head(PageDisplay page, String key, String label, TextItem t, double ax, double ay) {
-    final n = score.nudges[key] ?? Nudge.zero;
+    final n = score.headNudge(_view, key);
     final it = TextItem(t.text, t.x + n.dx, t.y + n.dy, t.role, t.size, align: t.align, bold: t.bold, italic: t.italic);
     page.items.add(it);
     page.handles.add(_textHandle(LayoutRef(key), label, it, ax, ay, n));
@@ -1198,7 +1201,7 @@ class Engraver {
   /// Zeile von Hand verschoben (nur senkrecht): neue Oberkante; dazu der Anfasser am linken Rand.
   double _systemNudge(PageDisplay page, _System s, double top, double height, {double? x0}) {
     final first = s.measures.first.index;
-    final n = score.masterBars[first].nudges['system'] ?? Nudge.zero;
+    final n = score.barNudge(_view, first, 'system');
     final left = (x0 ?? s.x0) - 3.0;
     page.handles.add(
       handleFor(
@@ -1387,7 +1390,7 @@ class Engraver {
       y += rowH;
     }
     // Das ganze Feld lässt sich im Layout verschieben (die Noten darunter bleiben, wo sie sind)
-    final nd = score.nudges['diagrams'] ?? Nudge.zero;
+    final nd = score.headNudge(_view, 'diagrams');
     for (final it in block.items) {
       page.items.add(nd.isZero ? it : shift(it, nd.dx, nd.dy));
     }
@@ -2717,7 +2720,7 @@ class _SystemBuilder {
         final label = m.mb.section!.label;
         final ax = (m == s.measures.first ? s.x0 : m.x) + 0.2;
         final w = tw(label, TextRole.section, _sectionSize, bold: true);
-        final n = m.mb.nudges['section'] ?? Nudge.zero;
+        final n = e.score.barNudge(e._view, m.index, 'section');
         final x = ax + n.dx, sy = y + n.dy;
         _nudge = n;
         add(RectItem(x - 0.4, sy - _sectionSize * 0.95, w + 0.8, _sectionSize * 1.35, fill: false, thickness: 0.14));
@@ -2743,7 +2746,7 @@ class _SystemBuilder {
         var x = tempoX[t.bar] ?? ((m == s.measures.first ? _contentStart : m.x) + 0.5);
         if (t.bar == firstBar && !tempoX.containsKey(t.bar)) x = _contentStart;
         final ax = x;
-        final n = e.score.masterBars[t.bar].nudges['tempo'] ?? Nudge.zero;
+        final n = e.score.barNudge(e._view, t.bar, 'tempo');
         x += n.dx;
         final y = ty + n.dy;
         _nudge = n;

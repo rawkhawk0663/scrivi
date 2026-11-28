@@ -450,8 +450,8 @@ Anfassern; jedes Element hängt an einem Anker, angezeigt werden die Abstände w
 - Verbindung zu Volti ✅ (28. November 2026): An Volti senden (PDF mit Angaben, Änderungen gehen von
   selbst mit), in Volti „In Scrivi bearbeiten“; nur am Computer.
 - Partitur für die Band ✅ (28. November 2026): Klammern um Instrumentgruppen, geschweifte Klammer
-  um Instrumente mit zwei Notenzeilen, leere Spuren pro Zeile ausblenden. Offen: Einzelstimmen mit
-  eigenem Layout (Verschiebungen und Umbrüche getrennt von der Partitur).
+  um Instrumente mit zwei Notenzeilen, leere Spuren pro Zeile ausblenden. Einzelstimmen mit eigenem
+  Layout ✅ (Umbrüche und Verschiebungen pro Ansicht).
 
 ### Mischpult in den Spuren, Menü „Ansicht“ (27. November 2026)
 
