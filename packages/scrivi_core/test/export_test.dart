@@ -210,4 +210,25 @@ void main() {
     }
     expect(marks[3][3], marks[1][3]); // Wiederholung: derselbe Takt an derselben Stelle
   });
+
+  test('MIDI: Achteltriolen werden beim Einlesen erkannt, gerade Achtel bleiben gerade', () {
+    final e = ScoreEditor(ScoreEditor.newScore(kind: NewPieceKind.leadSheet, bars: 2));
+    e.duration = const NoteDuration(NoteValue.eighth, tuplet: Tuplet(3, 2));
+    for (final m in [60, 62, 64, 65, 67, 69]) {
+      e.inputHeard(m);
+    }
+    e.duration = const NoteDuration(NoteValue.eighth);
+    for (final m in [71, 72, 71, 69]) {
+      e.inputHeard(m);
+    }
+    final back = GpReader.read(MidiWriter.write(e.score));
+    final beats = back.tracks[0].bars[0].voices[0].beats;
+    final notes = beats.where((b) => !b.isRest).toList();
+    expect(notes.take(6).every((b) => b.duration.tuplet?.actual == 3 && b.duration.value == NoteValue.eighth), isTrue);
+    expect(
+      notes.skip(6).take(4).every((b) => b.duration.tuplet == null && b.duration.value == NoteValue.eighth),
+      isTrue,
+    );
+    expect(notes.map((b) => b.notes.single.pitch.midi).take(10), [60, 62, 64, 65, 67, 69, 71, 72, 71, 69]);
+  });
 }

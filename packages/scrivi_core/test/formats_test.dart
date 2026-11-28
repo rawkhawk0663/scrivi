@@ -30,7 +30,7 @@ class _W {
 }
 
 /// Kleine Guitar-Pro-3-Datei: zwei Takte, eine Gitarre.
-Uint8List gp3File() {
+Uint8List gp3File({int capo = 0}) {
   final w = _W();
   w.byteStr('FICHIER GUITAR PRO v3.00', 30);
   for (final s in ['Drei', '', 'Test', '', '', '', '', '']) {
@@ -68,7 +68,7 @@ Uint8List gp3File() {
   w.i32(1);
   w.i32(2);
   w.i32(24);
-  w.i32(0);
+  w.i32(capo); // Kapo
   w.i32(0);
   // Takt 1: zwei Halbe
   w.i32(2);
@@ -276,6 +276,15 @@ void main() {
     expect(beats[1].notes.single.hammerOrigin, isTrue);
     expect(t.bars[1].voices.single.beats.single.isRest, isTrue);
     expect(Engraver(s).layout().pages, isNotEmpty);
+  });
+
+  test('Guitar Pro 3 mit Kapo: Bundzahlen zählen ab dem Kapo (klingend = Stimmung + Kapo + Bund)', () {
+    final plain = GpReader.read(gp3File()).tracks.single.bars[0].voices.single.beats[0].notes.single;
+    final t = GpReader.read(gp3File(capo: 2)).tracks.single;
+    expect(t.staff.capo, 2);
+    final n = t.bars[0].voices.single.beats[0].notes.single;
+    expect(n.fret, plain.fret);
+    expect(n.pitch.midi, plain.pitch.midi + 2);
   });
 
   test('Guitar Pro 6: entpacken und lesen', () {

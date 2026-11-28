@@ -254,12 +254,11 @@ eigenen Tests für jedes Format. Die Bibliothek nimmt alle Formate an und behäl
 
 Bewusst offen:
 - **Sibelius-Dateien (`.sib`)** bleiben geschlossen: Weg über MusicXML (siehe oben).
-- MIDI: Triolen werden noch nicht erkannt (auf Sechzehntel eingerastet), Schlagzeug ohne
-  Schlagzeug-Notation.
+- MIDI: Achteltriolen werden erkannt ✅ (28. November 2026), Schlagzeug ohne Schlagzeug-Notation.
 - MusicXML: Klavier mit zwei Systemen erscheint als zwei Spuren; die gemeinsame Darstellung kommt
   mit der Partitur (Etappe 7).
 - Bei Dateien ohne gespeicherte Tonhöhe (ältere Guitar-Pro-Formate) zählen Bundzahlen ab dem
-  Kapodaster. Mit einer echten Datei mit Kapo prüfen.
+  Kapodaster ✅ (geprüft, Test mit Kapo).
 
 ### Stand nach Etappe 3 (26. November 2026)
 

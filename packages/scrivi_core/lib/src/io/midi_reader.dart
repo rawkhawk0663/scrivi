@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../model/pitch.dart';
@@ -168,7 +169,18 @@ class _Midi {
   Score _build(List<_MTrack> tracks, String title) {
     tracks.removeWhere((t) => t.notes.isEmpty);
     final grid = (division / 4).round().clamp(1, 1 << 20); // Sechzehntel
-    int q(int tick) => ((tick / grid).round()) * grid;
+    final quarter = division.clamp(1, 1 << 20);
+    // Schläge (Viertel), deren Einsätze auf Achteltriolen liegen (pro Spur, siehe [_tripletBeats])
+    var trip = <int>{};
+    int q(int tick) {
+      final k = tick ~/ quarter;
+      if (trip.contains(k)) {
+        final slot = ((tick - k * quarter) * 3 / quarter).round();
+        return k * quarter + (slot * quarter / 3).round();
+      }
+      return ((tick / grid).round()) * grid;
+    }
+
     var lastTick = 0;
     for (final t in tracks) {
       for (final n in t.notes) {
@@ -235,7 +247,8 @@ class _Midi {
           : (bass || (!guitar && avg < 57) ? Clef.bass : (guitar ? Clef.treble8vb : Clef.treble));
       final transpose = (guitar || bass) ? 12 : 0;
 
-      // Einrasten, dann pro Einsatz ein Akkord
+      // Einrasten (Triolen-Schläge auf Drittel, sonst Sechzehntel), dann pro Einsatz ein Akkord
+      trip = _tripletBeats(t.notes, quarter, grid);
       final byStart = <int, List<_MNote>>{};
       for (final n in t.notes) {
         byStart.putIfAbsent(q(n.start), () => []).add(n);
@@ -265,7 +278,7 @@ class _Midi {
         final beats = <Beat>[];
         var cursor = bs;
         void addSpan(int from, int to, List<int>? keysList, {bool tieIn = false, bool tieOut = false}) {
-          final parts = _split(to - from, from - bs, grid);
+          final parts = _splitWithTriplets(from, to, bs, grid, quarter, trip);
           for (var k = 0; k < parts.length; k++) {
             final d = parts[k];
             final notes = <Note>[];
@@ -341,6 +354,66 @@ class _Midi {
       tracks: out,
       tempos: tempoMarks,
     );
+  }
+
+  /// Schläge (Nummer = Tick ~/ Viertel), deren Einsätze klar auf Achteltriolen liegen: mindestens ein
+  /// Einsatz auf einem Drittel und auf dem Triolen-Raster deutlich genauer als auf Sechzehnteln.
+  static Set<int> _tripletBeats(List<_MNote> notes, int quarter, int grid) {
+    final byBeat = <int, List<int>>{};
+    for (final n in notes) {
+      final k = n.start ~/ quarter;
+      (byBeat[k] ??= []).add(n.start - k * quarter);
+    }
+    final out = <int>{};
+    for (final e in byBeat.entries) {
+      var e16 = 0.0, e3 = 0.0;
+      var third = false;
+      for (final x in e.value) {
+        e16 += (x - (x / grid).round() * grid).abs();
+        final slot = (x * 3 / quarter).round();
+        final d3 = (x - slot * quarter / 3).abs();
+        e3 += d3;
+        if ((slot == 1 || slot == 2) && d3 < quarter / 12) third = true;
+      }
+      if (third && e3 < e16 * 0.5) out.add(e.key);
+    }
+    return out;
+  }
+
+  /// Wie [_split], aber Schläge in [trip] werden als Triolen geschrieben (Achtel- bzw. Vierteltriole,
+  /// ein ganzer Schlag als Viertel).
+  List<NoteDuration> _splitWithTriplets(int from, int to, int barStart, int grid, int quarter, Set<int> trip) {
+    if (trip.isEmpty) return _split(to - from, from - barStart, grid);
+    final out = <NoteDuration>[];
+    var a = from;
+    while (a < to) {
+      final k = a ~/ quarter;
+      if (trip.contains(k)) {
+        final b = math.min(to, (k + 1) * quarter);
+        final s0 = ((a - k * quarter) * 3 / quarter).round(), s1 = ((b - k * quarter) * 3 / quarter).round();
+        switch (s1 - s0) {
+          case >= 3:
+            out.add(const NoteDuration(NoteValue.quarter));
+          case 2:
+            out.add(const NoteDuration(NoteValue.quarter, tuplet: Tuplet(3, 2)));
+          case 1:
+            out.add(const NoteDuration(NoteValue.eighth, tuplet: Tuplet(3, 2)));
+        }
+        a = b;
+      } else {
+        var b = to;
+        for (var kk = k + 1; kk * quarter < to; kk++) {
+          if (trip.contains(kk)) {
+            b = kk * quarter;
+            break;
+          }
+        }
+        out.addAll(_split(b - a, a - barStart, grid));
+        a = b;
+      }
+    }
+    if (out.isEmpty) out.add(const NoteDuration(NoteValue.sixteenth));
+    return out;
   }
 
   /// Eine Länge (in Ticks) ab [offset] im Takt in schreibbare Notenwerte teilen.
