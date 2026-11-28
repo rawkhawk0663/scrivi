@@ -444,7 +444,7 @@ Anfassern; jedes Element hängt an einem Anker, angezeigt werden die Abstände w
   Texte (Modern = Sora, Schlicht = IBM Plex Sans, Klassisch = EB Garamond, Handschrift = Kalam; alle
   OFL, auf Latein gekürzt); Vorlage für neue Stücke (Seite, Schriften, Akkordsymbole); Liedtext,
   Fingersätze und das Feld der Griffbilder lassen sich verschieben.
-- Später: Hinweise (P.M., let ring …) und Spieltechniken verschieben.
+- Hinweise (P.M., let ring, A.H. …), Bindebögen, Bendings und Gabeln verschieben ✅ (28. November 2026).
 - Takte pro Zeile mit + / − am Zeilenende ✅ (28. November 2026, Wunsch des Besitzers; ersetzt das
   Umbruch-Menü per Rechtsklick), dazu „neue Seite danach“. Alles abwählen durch Tippen ins Leere.
 - Arbeitsblätter ✅ (28. November 2026): Tonleitern, Akkordblätter, leere Blätter.

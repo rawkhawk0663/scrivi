@@ -54,4 +54,26 @@ void main() {
     final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
     expect(back.pageSetup.musicFont, 'petaluma');
   });
+
+  test('Bindebogen, Gabel und Bending lassen sich im Layout verschieben', () {
+    final e = ScoreEditor(ScoreEditor.newScore(bars: 2));
+    e.duration = const NoteDuration(NoteValue.quarter);
+    for (final m in [52, 55, 57, 59]) {
+      e.inputHeard(m);
+    }
+    e.cursor = const EditCursor();
+    e.moveBeat(1, select: true);
+    e.toggleSlur();
+    e.toggleHairpin(Hairpin.crescendo);
+    e.anchor = null;
+    PageDisplay page() => Engraver(e.score).layout().pages.first;
+    final keys = page().handles.map((h) => h.ref.key).toSet();
+    expect(keys, containsAll(['slur', 'hairpin']));
+    final h = page().handles.firstWhere((h) => h.ref.key == 'slur');
+    final before = page().items.whereType<PathItem>().map((p) => p.commands[2]).toList();
+    e.setNudge(h.ref, const Nudge(0, -2));
+    final after = page().items.whereType<PathItem>().map((p) => p.commands[2]).toList();
+    expect(after.where((y) => !before.contains(y)), isNotEmpty);
+    expect(e.score.tracks[0].bars[0].voices[0].beats[0].nudges['slur'], const Nudge(0, -2));
+  });
 }

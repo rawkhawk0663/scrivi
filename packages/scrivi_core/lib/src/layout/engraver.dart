@@ -1571,6 +1571,55 @@ class _SystemBuilder {
   /// Zeile, damit ein verschobenes Element nichts anderes verschiebt.
   Nudge _nudge = Nudge.zero;
 
+  /// Was seit [start] gezeichnet wurde, um [n] verschieben (die Höhe der Zeile bleibt, wie sie ohne
+  /// Verschiebung wäre) und einen Anfasser dafür anlegen.
+  void _nudged(int start, LayoutRef ref, String label, Nudge n, double ax, double ay) {
+    if (start >= items.length) return;
+    var l = double.infinity, t = double.infinity, r = -double.infinity, b = -double.infinity;
+    for (var i = start; i < items.length; i++) {
+      if (!n.isZero) items[i] = shift(items[i], n.dx, n.dy);
+      final (x0, x1) = _xBounds(items[i]);
+      final (y0, y1) = _bounds(items[i]);
+      l = math.min(l, x0);
+      r = math.max(r, x1);
+      t = math.min(t, y0);
+      b = math.max(b, y1);
+    }
+    if (!l.isFinite || !t.isFinite) return;
+    handles.add(Engraver.handleFor(ref, label, l, t, math.max(r, l + 0.6), math.max(b, t + 0.6), ax, ay, n));
+  }
+
+  (double, double) _xBounds(DisplayItem it) {
+    switch (it) {
+      case GlyphItem g:
+        final d = Glyphs.get(g.name);
+        return (g.x + d.left * g.scale, g.x + d.right * g.scale);
+      case LineItem l:
+        return (math.min(l.x1, l.x2), math.max(l.x1, l.x2));
+      case RectItem r:
+        return (r.x, r.x + r.width);
+      case TextItem t:
+        final w = tw(t.text, t.role, t.size, bold: t.bold, italic: t.italic);
+        final x0 = t.align == TextAlign.center ? t.x - w / 2 : (t.align == TextAlign.right ? t.x - w : t.x);
+        return (x0, x0 + w);
+      case PathItem p:
+        var mn = double.infinity, mx = -double.infinity;
+        final c = p.commands;
+        var i = 0;
+        while (i < c.length) {
+          final op = c[i].toInt();
+          final k = (op == 0 || op == 1) ? 1 : (op == 3 ? 3 : 0);
+          for (var j = 0; j < k; j++) {
+            final x = c[i + 1 + j * 2];
+            mn = math.min(mn, x);
+            mx = math.max(mx, x);
+          }
+          i += 1 + k * 2;
+        }
+        return (mn, mx);
+    }
+  }
+
   void add(DisplayItem it) {
     items.add(it);
     final (t, b) = _bounds(_nudge.isZero ? it : shift(it, -_nudge.dx, -_nudge.dy));
@@ -2299,10 +2348,14 @@ class _SystemBuilder {
     }
     // Ohne Tabulatur stehen die Gitarren-Hinweise über den Noten
     if (!e._tab) {
-      for (final t in _labels(ev)) {
+      final labels = _labels(ev);
+      final n = ev.beat.nudges['labels'] ?? Nudge.zero;
+      final start = items.length;
+      for (final t in labels) {
         text(t, cx, y, TextRole.technique, _techniqueSize, align: TextAlign.center, italic: true);
         y -= 1.3;
       }
+      if (labels.isNotEmpty) _nudged(start, _beatRef(ev, 'labels'), labels.join(' '), n, cx, _lineTop);
     }
     _fingerings(ev, cx, y);
   }
@@ -2574,7 +2627,13 @@ class _SystemBuilder {
       final deficit = up ? line - need : need - line;
       if (deficit > 0) h = math.max(h, deficit / (4 * t * (1 - t)) + 0.25);
     }
+    final start = items.length;
     add(arc(x1, y1, x2, y2, up: up, height: math.min(h, 4.0), thickness: 0.2));
+    // Verschiebbar am Anfang des Bogens (nur in der Zeile, in der er beginnt)
+    if (aIn) {
+      final n = a.beat.nudges['slur'] ?? Nudge.zero;
+      _nudged(start, _beatRef(a, 'slur'), up ? '⌒' : '‿', n, a.x, up ? a.top : a.bottom);
+    }
   }
 
   bool _tieUp(_Ev ev, _Head h) {
@@ -3063,6 +3122,7 @@ class _SystemBuilder {
         final x2 = math.max(after, endEv.x + 1.5);
         final openStart = startEv.nextInVoice != null && k == 0 && _prevHairpin(startEv) == hp;
         final openEnd = j == voice0.length - 1 && endEv.nextInVoice?.beat.hairpin == hp;
+        final hpStart = items.length;
         for (final l in hairpin(
           x1,
           x2,
@@ -3073,6 +3133,15 @@ class _SystemBuilder {
         )) {
           add(l);
         }
+        final hn = startEv.beat.nudges['hairpin'] ?? Nudge.zero;
+        _nudged(
+          hpStart,
+          _beatRef(startEv, 'hairpin'),
+          hp == Hairpin.crescendo ? 'cresc.' : 'decresc.',
+          hn,
+          x1,
+          _lineBottom,
+        );
         k = j + 1;
       }
       rowBottom = y + 1.0;
@@ -3200,7 +3269,10 @@ class _SystemBuilder {
         final cx = ev.x + ev.headW / 2;
         final labels = _labels(ev, trill: e._tabOnly);
         if (labels.isNotEmpty) {
+          final n = ev.beat.nudges['labels'] ?? Nudge.zero;
+          final start = items.length;
           text(labels.join(' '), cx, ly, TextRole.technique, _techniqueSize, align: TextAlign.center, italic: true);
+          _nudged(start, _beatRef(ev, 'labels'), labels.join(' '), n, cx, _tabTop);
         }
         // Ein-/Ausblenden nur hier, wenn keine Notenzeile da ist (sonst steht es über den Noten)
         if (e._tabOnly && ev.beat.fade != 0) {
@@ -3393,6 +3465,7 @@ class _SystemBuilder {
         // Saitenziehen
         final b = n.bend;
         if (b != null && b.maxSemitones > 0) {
+          final bendStart = items.length;
           final xa = cx + w / 2 + 0.1;
           final topY = _tabTop - 1.6;
           final xb = xa + 1.4;
@@ -3418,6 +3491,9 @@ class _SystemBuilder {
               add(it);
             }
           }
+          // Alle Bendings eines Schlags zusammen verschiebbar
+          final bn = ev.beat.nudges['bend'] ?? Nudge.zero;
+          _nudged(bendStart, _beatRef(ev, 'bend'), _bendLabel(b.maxSemitones), bn, cx, ly);
         }
       }
     }

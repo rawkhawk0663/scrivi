@@ -665,7 +665,8 @@ class Beat {
   /// (3 = ein Bogen endet und der nächste beginnt). Gilt in der Stimme des Schlags.
   final int slur;
 
-  /// Von Hand verschoben: 'chord', 'text', 'dynamic', 'lyrics', 'finger', 'pm', 'letring'.
+  /// Von Hand verschoben: 'chord', 'text', 'dynamic', 'lyrics', 'finger', 'pm', 'letring', 'slur',
+  /// 'labels' (Hinweise wie A.H.), 'bend', 'hairpin'.
   final Map<String, Nudge> nudges;
 
   bool get isRest => notes.isEmpty;
