@@ -271,12 +271,12 @@ Drei Ansichten: Noten + Tab, nur Noten, nur Tab mit Rhythmus darunter (Wahl wird
 Geprüft mit allen Spuren aller 198 Testdateien in allen drei Ansichten und den vier eigenen Liedern.
 
 Bewusst offen:
-- Bending-Kurven mit mehreren Punkten (z. B. Bend–Release–Bend) erscheinen vereinfacht als ein
-  Pfeil hinauf und einer hinunter → Feinschliff (Etappe 8).
+- Bending-Kurven mit mehreren Punkten (z. B. Bend–Release–Bend) ✅ (29. November 2026): ein Pfeil pro
+  Bewegung, jeder mit seiner Stufe.
 - Tremolo-Picking ist nur mit selbst gebauten Beispielen geprüft.
 - Mit Kapo zeigt Scrivi nur Griffbilder aus der Datei (ob die Akkordnamen dann klingend oder als
   Griff gemeint sind, ist von Datei zu Datei verschieden).
-- Ganze Noten haben in der reinen Tab-Ansicht kein Zeichen darunter.
+- Ganze Noten in der reinen Tab-Ansicht ✅ (29. November 2026): kleiner offener Notenkopf darunter.
 
 ### Stand nach Etappe 4 (26. November 2026)
 

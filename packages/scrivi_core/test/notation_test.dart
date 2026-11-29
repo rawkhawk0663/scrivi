@@ -76,4 +76,38 @@ void main() {
     expect(after.where((y) => !before.contains(y)), isNotEmpty);
     expect(e.score.tracks[0].bars[0].voices[0].beats[0].nudges['slur'], const Nudge(0, -2));
   });
+
+  test('Bending-Kurven: Stufen hoch, zurück, hoch; jeder Bogen mit eigener Beschriftung', () {
+    expect(const Bend([BendPoint(0, 0), BendPoint(0.5, 2)]).steps, [0, 2]);
+    expect(const Bend([BendPoint(0, 0), BendPoint(0.3, 2), BendPoint(0.6, 2), BendPoint(1, 0)]).steps, [0, 2, 0]);
+    expect(
+      const Bend([BendPoint(0, 0), BendPoint(0.2, 1), BendPoint(0.4, 2), BendPoint(0.6, 0), BendPoint(1, 2)]).steps,
+      [0, 2, 0, 2],
+    );
+    expect(const Bend([BendPoint(0, 2), BendPoint(1, 0)]).steps, [2, 0]);
+    final e = ScoreEditor(ScoreEditor.newScore(bars: 1));
+    e.duration = const NoteDuration(NoteValue.half);
+    e.inputHeard(67);
+    final beats = e.score.tracks[0].bars[0].voices[0].beats;
+    beats[0] = beats[0].copyWith(
+      notes: [
+        beats[0].notes.single.copyWith(
+          bend: const Bend([BendPoint(0, 0), BendPoint(0.25, 2), BendPoint(0.5, 0), BendPoint(0.75, 2)]),
+        ),
+      ],
+    );
+    final texts = Engraver(e.score).layout().pages.first.items.whereType<TextItem>().map((t) => t.text);
+    expect(texts.where((t) => t == 'full'), hasLength(2));
+  });
+
+  test('Nur Tab: ganze Note hat ein Zeichen für ihre Länge', () {
+    final e = ScoreEditor(ScoreEditor.newScore(bars: 1));
+    e.duration = const NoteDuration(NoteValue.whole);
+    e.inputHeard(64);
+    final names = Engraver(
+      e.score,
+      options: const LayoutOptions(showNotation: false),
+    ).layout().pages.first.items.whereType<GlyphItem>().map((g) => g.name);
+    expect(names, contains('noteheadWhole'));
+  });
 }

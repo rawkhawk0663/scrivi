@@ -906,6 +906,23 @@ class Bend {
 
   /// Beginnt schon gezogen (Pre-Bend).
   bool get preBent => points.isNotEmpty && points.first.semitones > 0.01;
+
+  /// Die Stufen der Kurve: Anfang, jede Umkehr und das Ende (gleich bleibende Strecken und Zwischenwerte
+  /// auf dem Weg fallen weg), z. B. Ziehen–Loslassen–Ziehen = [0, 2, 0, 2].
+  List<double> get steps {
+    final v = <double>[];
+    for (final p in points) {
+      if (v.isEmpty || (p.semitones - v.last).abs() > 0.01) v.add(p.semitones);
+    }
+    if (v.length < 3) return v;
+    final out = [v.first];
+    for (var i = 1; i < v.length - 1; i++) {
+      final up = v[i] > out.last, next = v[i + 1] > v[i];
+      if (up != next) out.add(v[i]);
+    }
+    out.add(v.last);
+    return out;
+  }
 }
 
 class BendPoint {

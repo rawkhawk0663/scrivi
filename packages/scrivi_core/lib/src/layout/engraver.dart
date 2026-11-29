@@ -174,6 +174,16 @@ class _Head {
   double get width => Glyphs.get(glyph).right;
 }
 
+/// Breite der Pfeile eines Bendings (wie `_bendCurve`).
+double _bendWidth(Bend b) {
+  final s = b.steps;
+  var w = s.isNotEmpty && s.first > 0.01 ? 0.3 : 0.1;
+  for (var i = 1; i < s.length; i++) {
+    w += (s[i] > s[i - 1] ? 1.4 : 1.2) + 0.1;
+  }
+  return w;
+}
+
 class _Tie {
   _Tie(this.from, this.fromHead, this.to, this.toHead);
   final _Ev from;
@@ -717,6 +727,9 @@ class Engraver {
             if (n.fret == null) continue;
             final tw = measurer.width(_fretText(n, false), TextRole.tab, _tabSize) + 0.7;
             w = math.max(w, tw);
+            // Bending: Platz für alle seine Pfeile, damit die Beschriftungen nicht an die nächste Note stossen
+            final b = n.bend;
+            if (b != null && b.maxSemitones > 0) w = math.max(w, tw / 2 + _bendWidth(b) + 0.9);
           }
         }
         if (e.beat.chordId != null) {
@@ -1799,7 +1812,16 @@ class _SystemBuilder {
         continue;
       }
       if (v.log2 < 1) {
-        // Ganze: nur Punkte, kein Hals
+        // Ganze: kein Hals, dafür ein kleiner offener Notenkopf (sonst sähe man die Länge nicht)
+        final name = v == NoteValue.doubleWhole ? 'noteheadDoubleWhole' : 'noteheadWhole';
+        const k = 0.75;
+        final g = Glyphs.get(name);
+        final cy = (y0 + yEnd) / 2;
+        final gx = stemX(ev) - (g.left + g.right) / 2 * k;
+        glyph(name, gx, cy, scale: k);
+        for (var d = 0; d < ev.beat.duration.dots; d++) {
+          glyph('augmentationDot', gx + g.right * k + 0.3 + d * 0.5, cy);
+        }
         ev.stemTip = y0;
         continue;
       }
@@ -3466,36 +3488,47 @@ class _SystemBuilder {
         final b = n.bend;
         if (b != null && b.maxSemitones > 0) {
           final bendStart = items.length;
-          final xa = cx + w / 2 + 0.1;
-          final topY = _tabTop - 1.6;
-          final xb = xa + 1.4;
-          if (b.preBent) {
-            line(cx, ly - 0.6, cx, topY + 0.5, 0.13);
-            add(PathItem([0, cx, topY, 1, cx - 0.3, topY + 0.6, 1, cx + 0.3, topY + 0.6, 4]));
-          } else {
-            for (final it in bendArrow(xa, ly - 0.2, xb, topY)) {
-              add(it);
-            }
-          }
-          text(
-            _bendLabel(b.maxSemitones),
-            b.preBent ? cx : xb,
-            topY - 0.4,
-            TextRole.technique,
-            1.0,
-            align: TextAlign.center,
-          );
-          if (b.releases) {
-            final xr = xb + 1.4;
-            for (final it in bendArrow(xb + 0.1, topY + 0.2, xr, ly - 0.7)) {
-              add(it);
-            }
-          }
+          _bendCurve(b, cx, w, ly, _tabTop - 1.6);
           // Alle Bendings eines Schlags zusammen verschiebbar
           final bn = ev.beat.nudges['bend'] ?? Nudge.zero;
           _nudged(bendStart, _beatRef(ev, 'bend'), _bendLabel(b.maxSemitones), bn, cx, ly);
         }
       }
+    }
+  }
+
+  /// Bending als Folge von Pfeilen nach seiner Kurve (`Bend.steps`): hinauf mit der Stufe darüber,
+  /// hinunter (Loslassen) zurück; die Höhe jeder Spitze nach ihrer Stufe (die höchste bei [topY]).
+  /// Beginnt es schon gezogen, steht zuerst ein senkrechter Pfeil über der Zahl.
+  void _bendCurve(Bend b, double cx, double w, double ly, double topY) {
+    final steps = b.steps;
+    final max = b.maxSemitones;
+    if (steps.isEmpty || max <= 0) return;
+    final base = ly - 0.7;
+    double yOf(double s) => s <= 0.01 ? base : base - (base - topY) * (s / max);
+    var x = cx + w / 2 + 0.1;
+    var y = ly - 0.2;
+    var cur = steps.first;
+    if (cur > 0.01) {
+      final ty = yOf(cur);
+      line(cx, ly - 0.6, cx, ty + 0.5, 0.13);
+      add(PathItem([0, cx, ty, 1, cx - 0.3, ty + 0.6, 1, cx + 0.3, ty + 0.6, 4]));
+      text(_bendLabel(cur), cx, ty - 0.4, TextRole.technique, 1.0, align: TextAlign.center);
+      x = cx + 0.3;
+      y = ty + 0.2;
+    }
+    for (var i = 1; i < steps.length; i++) {
+      final s = steps[i];
+      final up = s > cur;
+      final ty = yOf(s);
+      final x2 = x + (up ? 1.4 : 1.2);
+      for (final it in bendArrow(x, y, x2, ty)) {
+        add(it);
+      }
+      if (up) text(_bendLabel(s), x2, ty - 0.4, TextRole.technique, 1.0, align: TextAlign.center);
+      x = x2 + 0.1;
+      y = up ? ty + 0.2 : ty;
+      cur = s;
     }
   }
 
