@@ -1,0 +1,1240 @@
+{
+ "format": "scrivi",
+ "version": 1,
+ "info": {
+  "title": "When the Saints Go Marching In",
+  "music": "Traditional",
+  "notice": "Traditional (New Orleans), Melodie und Akkorde wie allgemein gespielt"
+ },
+ "tempos": [
+  {
+   "bar": 0,
+   "bpm": 200.0
+  }
+ ],
+ "reverb": null,
+ "master": null,
+ "chordStyle": null,
+ "volti": null,
+ "nudges": null,
+ "layouts": null,
+ "viewNudges": null,
+ "page": {
+  "barsPerLine": 4,
+  "musicFont": "petaluma",
+  "fonts": {
+   "title": "kalam",
+   "chord": "kalam",
+   "text": "kalam",
+   "lyrics": "kalam"
+  }
+ },
+ "masterBars": [
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  },
+  {
+   "time": "2/2c",
+   "key": "-1",
+   "swing": true
+  }
+ ],
+ "tracks": [
+  {
+   "name": "Trompete",
+   "program": 56,
+   "staff": {
+    "hideTab": true
+   },
+   "chords": {
+    "0": {
+     "name": "F"
+    },
+    "1": {
+     "name": "C7"
+    },
+    "2": {
+     "name": "F7"
+    },
+    "3": {
+     "name": "Bb"
+    },
+    "4": {
+     "name": "Bbm"
+    }
+   },
+   "bars": [
+    {
+     "voices": [
+      [
+       {
+        "d": "quarter"
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ],
+        "chord": 0
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           6,
+           -1,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "whole",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           5
+          ]
+         }
+        ],
+        "chord": 0
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "quarter"
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           6,
+           -1,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "whole",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           5
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "quarter"
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           6,
+           -1,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           5
+          ]
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "whole",
+        "notes": [
+         {
+          "p": [
+           4,
+           0,
+           4
+          ]
+         }
+        ],
+        "chord": 1
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "quarter"
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           4,
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "half",
+        "dots": 1,
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ],
+        "chord": 0
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ],
+        "chord": 2
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           5
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           5
+          ]
+         }
+        ],
+        "chord": 3
+       },
+       {
+        "d": "half",
+        "dots": 1,
+        "notes": [
+         {
+          "p": [
+           6,
+           -1,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "quarter",
+        "chord": 4
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           6,
+           -1,
+           4
+          ]
+         }
+        ]
+       },
+       {
+        "d": "quarter",
+        "notes": [
+         {
+          "p": [
+           6,
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           5
+          ]
+         }
+        ],
+        "chord": 0
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           5,
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ],
+        "chord": 1
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           4,
+           0,
+           4
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "voices": [
+      [
+       {
+        "d": "half",
+        "dots": 1,
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           4
+          ]
+         }
+        ],
+        "chord": 0
+       },
+       {
+        "d": "quarter"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Kontrabass",
+   "program": 32,
+   "transpose": 12,
+   "staff": {
+    "tuning": [
+     28,
+     33,
+     38,
+     43
+    ]
+   },
+   "bars": [
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           4,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           4,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           6,
+           -1,
+           1
+          ],
+          "s": 1,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           6,
+           -1,
+           1
+          ],
+          "s": 1,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           4,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "clef": "bass",
+     "voices": [
+      [
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           3,
+           0,
+           1
+          ],
+          "s": 0,
+          "f": 1
+         }
+        ]
+       },
+       {
+        "d": "half",
+        "notes": [
+         {
+          "p": [
+           0,
+           0,
+           2
+          ],
+          "s": 1,
+          "f": 3
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

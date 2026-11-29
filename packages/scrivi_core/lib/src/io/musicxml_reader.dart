@@ -307,7 +307,7 @@ class _Parser {
             if (t != null) {
               final beats = int.tryParse(_text(t, 'beats').split('+').first) ?? 4;
               final type = _int(t, 'beat-type') ?? 4;
-              time = TimeSignature(beats, type, common: t.getAttribute('symbol') == 'common');
+              time = TimeSignature(beats, type, common: const {'common', 'cut'}.contains(t.getAttribute('symbol')));
             }
             staffCount = _int(el, 'staves') ?? staffCount;
             for (var s = 1; s <= staffCount; s++) {

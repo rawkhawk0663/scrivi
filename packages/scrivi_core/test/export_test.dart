@@ -21,7 +21,32 @@ Score _example(String name) => ScriviFormat.fromJson(
 );
 
 void main() {
-  for (final name in ['sonntagmorgen', 'ode_an_die_freude', 'wuestenwind', 'blaue_stunde']) {
+  test('Alle Beispiele lassen sich setzen und abspielen', () {
+    final files = Directory('../../assets/examples')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.scrivi'));
+    expect(files.length, greaterThanOrEqualTo(14));
+    for (final f in files) {
+      final s = GpReader.read(f.readAsBytesSync());
+      expect(s.info.title, isNotEmpty, reason: f.path);
+      // Jeder Takt jeder Spur hat genau die Länge seiner Taktart
+      for (final t in s.tracks) {
+        for (var b = 0; b < t.bars.length; b++) {
+          if (t.bars[b].voices.isEmpty) continue;
+          var len = Fraction(0, 1);
+          for (final beat in t.bars[b].voices.first.beats) {
+            if (beat.grace == GraceType.none) len = len + beat.duration.length;
+          }
+          expect(len, s.masterBars[b].time.length, reason: '${f.path} ${t.name} Takt ${b + 1}');
+        }
+      }
+      expect(Engraver(s).layout().pages, isNotEmpty);
+      expect(PlaybackPlan.build(s).bars, isNotEmpty);
+    }
+  });
+
+  for (final name in ['sonntagmorgen', 'ode_an_die_freude', 'wuestenwind', 'blaue_stunde', 'i_got_rhythm']) {
     test('MusicXML hin und zurück: $name', () {
       final s = _example(name);
       final back = GpReader.read(MusicXmlWriter.write(s));

@@ -127,6 +127,68 @@ class _StartScreenState extends State<StartScreen> {
     }
   }
 
+  /// Gemeinfreie Jazz-Klassiker zur Auswahl; das gewählte Stück öffnet sich wie ein Beispiel.
+  Future<void> _classics() async {
+    final asset = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final c = context.scrivi;
+        return Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 4),
+                  child: Text(tr('Jazz-Klassiker', 'Jazz classics'), style: Theme.of(context).textTheme.titleLarge),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                  child: Text(
+                    tr(
+                      'Gemeinfreie Stücke, geschrieben nach den Original-Notenblättern: Melodie, Akkorde und Bass. '
+                          'Das Stück öffnet sich als Entwurf.',
+                      'Public-domain pieces, written from the original sheet music: melody, chords and bass. '
+                          'The piece opens as a draft.',
+                    ),
+                    style: TextStyle(color: c.muted, fontSize: 13),
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final p in _classicPieces)
+                        ListTile(
+                          leading: Icon(p.piano ? Icons.piano_outlined : Icons.queue_music_rounded),
+                          title: Text(p.title),
+                          subtitle: Text('${p.composer} · ${p.year} · ${p.style()}'),
+                          onTap: () => Navigator.of(context).pop(p.asset),
+                        ),
+                    ],
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(tr('Abbrechen', 'Cancel')),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (asset != null && mounted) await _example(asset);
+  }
+
   /// Arbeitsblatt für den Unterricht (Tonleiter, Akkorde) als neuer Entwurf; ein leeres Blatt
   /// druckt der Dialog selbst.
   Future<void> _worksheet() async {
@@ -344,6 +406,15 @@ class _StartScreenState extends State<StartScreen> {
               subtitle: tr('Jazz-Leadsheet · Swing', 'Jazz lead sheet · swing'),
               onTap: () => _example('blaue_stunde.scrivi'),
             ),
+            _PresetCard(
+              tile: const GlyphTile(icon: Icons.library_music_outlined),
+              title: tr('Jazz-Klassiker', 'Jazz classics'),
+              subtitle: tr(
+                'Gemeinfrei · ${_classicPieces.length} Stücke',
+                'Public domain · ${_classicPieces.length} pieces',
+              ),
+              onTap: _classics,
+            ),
           ],
         ),
         const SizedBox(height: 32),
@@ -448,6 +519,31 @@ class _StartScreenState extends State<StartScreen> {
     );
   }
 }
+
+/// Ein gemeinfreier Klassiker unter `assets/examples/`.
+class _Classic {
+  const _Classic(this.asset, this.title, this.composer, this.year, {this.piano = false});
+  final String asset;
+  final String title;
+  final String composer;
+  final String year;
+  final bool piano;
+
+  String style() => piano ? tr('Klavier', 'Piano') : tr('Leadsheet', 'Lead sheet');
+}
+
+const _classicPieces = [
+  _Classic('i_got_rhythm.scrivi', 'I Got Rhythm', 'George Gershwin', '1930'),
+  _Classic('embraceable_you.scrivi', 'Embraceable You', 'George Gershwin', '1930'),
+  _Classic('honeysuckle_rose.scrivi', 'Honeysuckle Rose', 'Fats Waller', '1929'),
+  _Classic('makin_whoopee.scrivi', "Makin' Whoopee", 'Walter Donaldson', '1928'),
+  _Classic('love_me_or_leave_me.scrivi', 'Love Me or Leave Me', 'Walter Donaldson', '1928'),
+  _Classic('my_blue_heaven.scrivi', 'My Blue Heaven', 'Walter Donaldson', '1927'),
+  _Classic('charleston.scrivi', 'Charleston', 'James P. Johnson', '1923'),
+  _Classic('when_the_saints.scrivi', 'When the Saints Go Marching In', 'Traditional', 'New Orleans'),
+  _Classic('the_entertainer.scrivi', 'The Entertainer', 'Scott Joplin', '1902', piano: true),
+  _Classic('maple_leaf_rag.scrivi', 'Maple Leaf Rag', 'Scott Joplin', '1899', piano: true),
+];
 
 class _PresetCard extends StatelessWidget {
   const _PresetCard({required this.tile, required this.title, required this.subtitle, required this.onTap});
