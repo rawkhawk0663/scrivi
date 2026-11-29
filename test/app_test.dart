@@ -96,6 +96,10 @@ void main() {
     await tester.runAsync(recent.init);
     await tester.pumpWidget(ScriviApp(settings: DeviceSettings.memory(), recent: recent));
     await tester.pumpAndSettle();
+    // Beim ersten Start erscheint die Kurzanleitung
+    expect(find.text('Willkommen bei Scrivi'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.byTooltip('Schliessen')));
+    await tester.pumpAndSettle();
     expect(find.text('Neues Stück'), findsOneWidget);
     expect(find.text('Noch nichts geöffnet'), findsOneWidget);
     await tester.tap(find.byTooltip('Einstellungen'));
