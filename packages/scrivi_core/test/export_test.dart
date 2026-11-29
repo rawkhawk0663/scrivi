@@ -21,7 +21,7 @@ Score _example(String name) => ScriviFormat.fromJson(
 );
 
 void main() {
-  for (final name in ['sonntagmorgen', 'ode_an_die_freude', 'wuestenwind']) {
+  for (final name in ['sonntagmorgen', 'ode_an_die_freude', 'wuestenwind', 'blaue_stunde']) {
     test('MusicXML hin und zurück: $name', () {
       final s = _example(name);
       final back = GpReader.read(MusicXmlWriter.write(s));
@@ -68,7 +68,7 @@ void main() {
     expect(beats[0].notes.single.string, 3);
   });
 
-  for (final name in ['sonntagmorgen', 'ode_an_die_freude', 'wuestenwind']) {
+  for (final name in ['sonntagmorgen', 'ode_an_die_freude', 'wuestenwind', 'blaue_stunde']) {
     test('MIDI hin und zurück: $name', () {
       final s = _example(name);
       final plan = PlaybackPlan.build(s);

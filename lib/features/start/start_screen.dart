@@ -338,6 +338,12 @@ class _StartScreenState extends State<StartScreen> {
               subtitle: tr('Latin-Jazz mit Swing', 'Latin jazz with swing'),
               onTap: () => _example('wuestenwind.scrivi'),
             ),
+            _PresetCard(
+              tile: const GlyphTile(icon: Icons.nights_stay_outlined),
+              title: tr('Blaue Stunde', 'Blue Hour'),
+              subtitle: tr('Jazz-Leadsheet · Swing', 'Jazz lead sheet · swing'),
+              onTap: () => _example('blaue_stunde.scrivi'),
+            ),
           ],
         ),
         const SizedBox(height: 32),

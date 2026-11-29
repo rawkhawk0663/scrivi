@@ -153,7 +153,7 @@ tool/         make_icon.py (Symbol), make_glyphs.py (Notenzeichen aus Bravura), 
 ## Dateien (keine Bibliothek, Wunsch des Besitzers)
 - Stücke sind Dateien, die man speichert, wo man will; Scrivi verwaltet keine eigene Sammlung. Die Startseite zeigt *Zuletzt geöffnet*.
 - Gerätespezifisch in `<ApplicationSupport>`: `zuletzt.json` (Format `scrivi-recent` v1: Pfad, Titel, Interpret, Takte, Grösse, Änderungszeit, zuletzt geöffnet, Entwurf), `Entwürfe/` (nie gespeicherte Stücke, laufend gesichert; Entwürfe fallen nie still aus der Liste) und `Vorschau/` (Name mit Pfad-Kennung, Grösse, Änderungszeit und `Thumbnails.style`; diese Zahl erhöhen, wenn sich der Notensatz sichtbar ändert).
-- **Beispiele** auf der Startseite: `assets/examples/*.scrivi` (selbst komponiert bzw. gemeinfrei: Sonntagmorgen, Ode an die Freude, Wüstenwind). Öffnen legt einen Entwurf an, das Beispiel bleibt unverändert. Keine geschützten Lieder als Beispiele.
+- **Beispiele** auf der Startseite: `assets/examples/*.scrivi` (selbst komponiert bzw. gemeinfrei: Sonntagmorgen, Ode an die Freude, Wüstenwind, Blaue Stunde = Jazz-Leadsheet mit Vibraphon, Walking-Bass, Swing und Jazz-Notenzeichen). Öffnen legt einen Entwurf an, das Beispiel bleibt unverändert. Keine geschützten Lieder als Beispiele.
 - Andere Formate werden nie überschrieben. Beim ersten Start übernimmt `RecentFiles` die Stücke der früheren Bibliothek (`Bibliothek/Stücke/`) in die Liste; die Dateien bleiben dort.
 - Windows: Der Installer verknüpft `.scrivi` mit Scrivi (`[Registry]` in `scrivi.iss`); die Datei kommt als Startargument (`main(args)`) an.
 
