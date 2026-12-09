@@ -11,7 +11,13 @@ Scrivi is a music notation app for musicians, made for the **Surface with pen** 
 
 Scrivi is available in **German and English**. It needs **no account**, collects **no data** and works **offline**.
 
-> **Scrivi is still at the beginning.** Today it opens Guitar Pro files of all versions, MusicXML and MIDI, shows them neatly as notation with tablature, plays them back, and you can write in them. The rest of the plan is in the plan document (German). The whole plan is in the [plan](BAUPLAN.md) (German).
+> **Scrivi is still at the beginning.** Today it opens Guitar Pro files of all versions, MusicXML and MIDI, shows them neatly as notation with tablature, plays them back, and you can write in them. The whole plan is in the [plan](BAUPLAN.md) (German).
+
+![Scrivi on the Surface: notation with tablature, tools on the left, fretboard and tracks below](bilder/surface_dunkel.png)
+
+![Score of a jazz lead sheet in light mode, with keyboard and properties](bilder/partitur_hell.png)
+
+![Start page with new pieces, examples and recently opened files](bilder/startseite.png)
 
 ## What Scrivi can do today
 

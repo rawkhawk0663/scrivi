@@ -11,7 +11,7 @@ Der Plan mit allen Etappen steht in **`BAUPLAN.md`**. Nach jeder Etappe dort den
 - **Jeder sichtbare Text** steht als `tr('Deutsch', 'English')` im Code (`lib/app/l10n.dart`). `tr` ist nicht `const`: kein `const` um Widgets mit `tr(...)`.
 - Die Sprache wählt man unter Einstellungen → „Sprache · Language“ (absichtlich zweisprachig). Ohne Wahl wie das System.
 - **Nie übersetzen:** Ordner- und Dateinamen auf der Festplatte, Schlüssel in JSON-Dateien, Inhalte von `fehler.log`/`update.log`.
-- Die Beschreibung steht in `README.md` (Deutsch) und `README.en.md` (Englisch). Bei neuen Grundfunktionen dort nachtragen.
+- Die Beschreibung steht in `README.md` (Deutsch) und `README.en.md` (Englisch), Bildschirmfotos in `bilder/` (`surface_dunkel.png`, `partitur_hell.png`, `startseite.png`; nur mit den eigenen Beispielstücken, nie mit Liedern des Besitzers). Bei neuen Grundfunktionen dort nachtragen; ändert sich das Aussehen deutlich, die Bilder neu machen (Linux-Build unter Xvfb, 1600 × 1000; das Testfenster öffnet sonst nur 1280 × 720, darum lokal `gtk_window_set_default_size` in `linux/runner/my_application.cc` vorübergehend vergrössern).
 - **Keine Hinweise auf andere Programme** (Wunsch des Besitzers, wie in Volti): Kommentare im Code, Tests und diese Datei erklären nur, was Scrivi macht, nie „wie bei …“ oder „angelehnt an …“ ein anderes Notenprogramm. Dateiformate, die Scrivi tatsächlich liest oder schreibt (Guitar-Pro-Dateien, MusicXML, MIDI), und Dienste, mit denen es arbeitet (Dropbox), dürfen genannt werden. Die Schwester-Apps Volti, Suona und Conti dürfen genannt werden.
 
 ## Technik

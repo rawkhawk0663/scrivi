@@ -11,7 +11,13 @@ Scrivi ist ein Notenschreibprogramm für Musikerinnen und Musiker, gemacht für 
 
 Scrivi gibt es auf **Deutsch und Englisch**. Es braucht **kein Konto**, sammelt **keine Daten** und funktioniert **ohne Internet**.
 
-> **Scrivi ist noch am Anfang.** Heute öffnet es Guitar-Pro-Dateien aller Versionen, MusicXML und MIDI, zeigt sie sauber als Noten mit Tabulatur, spielt sie ab, und du kannst darin schreiben. Den weiteren Plan findest du im Bauplan. Den ganzen Plan findest du im [Bauplan](BAUPLAN.md).
+> **Scrivi ist noch am Anfang.** Heute öffnet es Guitar-Pro-Dateien aller Versionen, MusicXML und MIDI, zeigt sie sauber als Noten mit Tabulatur, spielt sie ab, und du kannst darin schreiben. Den ganzen Plan findest du im [Bauplan](BAUPLAN.md).
+
+![Scrivi auf dem Surface: Noten mit Tabulatur, Werkzeuge links, Griffbrett und Spuren unten](bilder/surface_dunkel.png)
+
+![Partitur eines Jazz-Leadsheets im hellen Modus, mit Klaviatur und Eigenschaften](bilder/partitur_hell.png)
+
+![Startseite mit neuen Stücken, Beispielen und zuletzt geöffneten Dateien](bilder/startseite.png)
 
 ## Was Scrivi heute kann
 
