@@ -1238,8 +1238,21 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       editor.score.chordStyle,
       germanNames: !L10n.isEnglish,
       fonts: editor.score.pageSetup.fonts,
+      inlineSize: editor.score.pageSetup.scaleOf('inlineDiagrams'),
+      overviewSize: editor.score.pageSetup.scaleOf('diagrams'),
     );
-    if (r != null) apply((e) => e.setChordStyle(r));
+    if (r == null) return;
+    apply((e) {
+      e.setChordStyle(r.style);
+      final old = e.score.pageSetup;
+      // Grösse der Griffbilder: zusammen mit der Schreibweise ein Schritt zum Rückgängigmachen
+      if (old.scaleOf('inlineDiagrams') != r.inlineSize || old.scaleOf('diagrams') != r.overviewSize) {
+        e.setPageSetup(
+          old.withScale('inlineDiagrams', r.inlineSize).withScale('diagrams', r.overviewSize),
+          joinUndo: true,
+        );
+      }
+    });
   }
 
   @override

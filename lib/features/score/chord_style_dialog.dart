@@ -26,22 +26,40 @@ const _examples = [
   'G/B',
 ];
 
+/// Ergebnis des Dialogs: Schreibweise und Grösse der Griffbilder (über den Noten, oben auf Seite 1).
+typedef ChordStyleChoice = ({core.ChordStyle style, double inlineSize, double overviewSize});
+
 /// Schreibweise der Akkordsymbole für das Stück wählen, mit Vorschau (so, wie der Notensatz sie zeichnet).
-Future<core.ChordStyle?> askChordStyle(
+Future<ChordStyleChoice?> askChordStyle(
   BuildContext context,
   core.ChordStyle start, {
   bool germanNames = false,
   Map<String, String> fonts = const {},
+  double inlineSize = 1.0,
+  double overviewSize = 1.0,
 }) {
-  return showDialog<core.ChordStyle>(
+  return showDialog<ChordStyleChoice>(
     context: context,
-    builder: (context) => _ChordStyleDialog(start: start, germanNames: germanNames, fonts: fonts),
+    builder: (context) => _ChordStyleDialog(
+      start: start,
+      germanNames: germanNames,
+      fonts: fonts,
+      inlineSize: inlineSize,
+      overviewSize: overviewSize,
+    ),
   );
 }
 
 class _ChordStyleDialog extends StatefulWidget {
-  const _ChordStyleDialog({required this.start, required this.germanNames, required this.fonts});
+  const _ChordStyleDialog({
+    required this.start,
+    required this.germanNames,
+    required this.fonts,
+    required this.inlineSize,
+    required this.overviewSize,
+  });
   final core.ChordStyle start;
+  final double inlineSize, overviewSize;
   final bool germanNames;
 
   /// Gewählte Schriften des Stücks (die Vorschau zeigt die Akkorde in ihrer Schrift).
@@ -53,6 +71,7 @@ class _ChordStyleDialog extends StatefulWidget {
 
 class _ChordStyleDialogState extends State<_ChordStyleDialog> {
   late core.ChordStyle s = widget.start;
+  late double _inline = widget.inlineSize, _overview = widget.overviewSize;
   late final core.TextMeasurer _measurer = core.FontMeasurer.of(FlutterTextMeasurer(), widget.fonts);
 
   void _set(core.ChordStyle v) => setState(() => s = v);
@@ -146,6 +165,39 @@ class _ChordStyleDialogState extends State<_ChordStyleDialog> {
     ];
     const major7Labels = ['Cma7', 'CMA7', 'Cmaj7', 'CM7', 'CM7 ↑', 'CΔ', 'CΔ ↑', 'CΔ7', 'CΔ7 ↑'];
 
+    // Grösse der Griffbilder: − 100 % +
+    Widget sizeRow(double value, ValueChanged<double> onChanged, {bool enabled = true}) => Padding(
+      padding: const EdgeInsets.only(left: 26),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(tr('Grösse', 'Size'), style: TextStyle(fontSize: 13, color: enabled ? c.muted : c.line)),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            iconSize: 16,
+            tooltip: tr('Kleiner', 'Smaller'),
+            onPressed: enabled && value > 0.61 ? () => onChanged(((value - 0.1) * 10).round() / 10) : null,
+            icon: const Icon(Icons.remove_rounded),
+          ),
+          SizedBox(
+            width: 44,
+            child: Text(
+              '${(value * 100).round()} %',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: enabled ? null : c.line),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            iconSize: 16,
+            tooltip: tr('Grösser', 'Larger'),
+            onPressed: enabled && value < 1.79 ? () => onChanged(((value + 0.1) * 10).round() / 10) : null,
+            icon: const Icon(Icons.add_rounded),
+          ),
+        ],
+      ),
+    );
+
     final left = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -160,11 +212,13 @@ class _ChordStyleDialogState extends State<_ChordStyleDialog> {
             (v) => _set(s.copyWith(diagramsStringedOnly: v)),
             enabled: s.show != 0,
           ),
+          sizeRow(_inline, (v) => setState(() => _inline = v), enabled: s.show != 0),
           check(
             tr('Übersicht der Griffbilder oben auf Seite 1', 'Overview of diagrams at the top of page 1'),
             s.diagrams,
             (v) => _set(s.copyWith(diagrams: v)),
           ),
+          sizeRow(_overview, (v) => setState(() => _overview = v), enabled: s.diagrams),
         ]),
         box(tr('Dur- und Moll-Dreiklänge', 'Major / minor triads'), [
           grid([
@@ -377,7 +431,10 @@ class _ChordStyleDialogState extends State<_ChordStyleDialog> {
       actions: [
         TextButton(onPressed: () => _set(core.ChordStyle.standard), child: Text(tr('Grundeinstellung', 'Defaults'))),
         TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Abbrechen', 'Cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(context, s), child: Text(tr('Übernehmen', 'Apply'))),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (style: s, inlineSize: _inline, overviewSize: _overview)),
+          child: Text(tr('Übernehmen', 'Apply')),
+        ),
       ],
     );
   }
