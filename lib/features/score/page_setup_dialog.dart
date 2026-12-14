@@ -58,6 +58,10 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
     'title' => tr('Titel', 'Title'),
     'chord' => tr('Akkorde', 'Chords'),
     'lyrics' => tr('Liedtext', 'Lyrics'),
+    'subtitle' => tr('Untertitel', 'Subtitle'),
+    'artist' => tr('Interpret', 'Artist'),
+    'diagrams' => tr('Griffbilder oben', 'Diagrams at top'),
+    'inlineDiagrams' => tr('Griffbilder über den Noten', 'Diagrams above notes'),
     _ => tr('Übrige Texte', 'Other text'),
   };
 
@@ -70,7 +74,6 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
   /// Schrift und Grösse einer Gruppe (Titel, Akkorde, Liedtext, übrige Texte).
   Widget _fontRow(String g, ScriviColors c) {
     final font = s.fontOf(g);
-    final scale = s.scaleOf(g);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Row(
@@ -104,32 +107,49 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
               },
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            iconSize: 16,
-            tooltip: tr('Kleiner', 'Smaller'),
-            onPressed: scale > 0.61 ? () => _set(s.withScale(g, ((scale - 0.1) * 10).round() / 10)) : null,
-            icon: const Icon(Icons.text_decrease_rounded),
-          ),
-          SizedBox(
-            width: 40,
-            child: Text(
-              '${(scale * 100).round()} %',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12),
-            ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            iconSize: 16,
-            tooltip: tr('Grösser', 'Larger'),
-            onPressed: scale < 1.79 ? () => _set(s.withScale(g, ((scale + 0.1) * 10).round() / 10)) : null,
-            icon: const Icon(Icons.text_increase_rounded),
-          ),
+          ..._sizeButtons(g),
         ],
       ),
     );
   }
+
+  /// Kleiner / Grösse in % / grösser (wirkt sofort auf dem Notenblatt).
+  List<Widget> _sizeButtons(String g) {
+    final scale = s.scaleOf(g);
+    return [
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        iconSize: 16,
+        tooltip: tr('Kleiner', 'Smaller'),
+        onPressed: scale > 0.61 ? () => _set(s.withScale(g, ((scale - 0.1) * 10).round() / 10)) : null,
+        icon: const Icon(Icons.text_decrease_rounded),
+      ),
+      SizedBox(
+        width: 40,
+        child: Text('${(scale * 100).round()} %', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+      ),
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        iconSize: 16,
+        tooltip: tr('Grösser', 'Larger'),
+        onPressed: scale < 1.79 ? () => _set(s.withScale(g, ((scale + 0.1) * 10).round() / 10)) : null,
+        icon: const Icon(Icons.text_increase_rounded),
+      ),
+    ];
+  }
+
+  /// Nur die Grösse (Untertitel, Interpret, Griffbilder).
+  Widget _sizeRow(String g, ScriviColors c) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 1),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(_groupName(g), style: TextStyle(fontSize: 13, color: c.muted)),
+        ),
+        ..._sizeButtons(g),
+      ],
+    ),
+  );
 
   String _mm(double v) {
     final t = v.toStringAsFixed(1);
@@ -368,6 +388,8 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
                       ),
                     ),
                     for (final g in core.PageSetup.fontGroups) _fontRow(g, c),
+                    label(tr('Grössen', 'Sizes')),
+                    for (final g in const ['subtitle', 'artist', 'diagrams', 'inlineDiagrams']) _sizeRow(g, c),
                     label(tr('Vorlage für neue Stücke', 'Template for new pieces')),
                     Text(
                       tr(

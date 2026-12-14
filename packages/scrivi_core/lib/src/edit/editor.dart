@@ -1795,7 +1795,8 @@ class ScoreEditor {
   }
 
   /// Element verschieben (Nudge.zero = zurück an den Platz, den der Notensatz wählt).
-  void setNudge(LayoutRef ref, Nudge n) {
+  /// [joinUndo]: gehört zum vorigen Schritt (Ziehen mit Vorschau = ein Rückgängig-Schritt).
+  void setNudge(LayoutRef ref, Nudge n, {bool joinUndo = false}) {
     if (ref.key == 'system') n = Nudge(0, n.dy); // Zeilen nur hoch und runter
     if (nudgeOf(ref) == n) return;
     Map<String, Nudge> put(Map<String, Nudge> m) {
@@ -1809,7 +1810,7 @@ class ScoreEditor {
     }
 
     if (ref.bar != null && ref.beat != null && _beatAt(ref) == null) return;
-    _begin();
+    if (!joinUndo || _undo.isEmpty) _begin();
     final v = layoutView;
     if (ref.bar == null) {
       _ownLayout();

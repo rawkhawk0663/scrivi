@@ -11,7 +11,9 @@ class LayoutControl {
   LayoutControl({
     required this.selected,
     required this.onNudge,
+    this.onNudgeLive,
     this.onLineGap,
+    this.onLineGapLive,
     this.onFillPages,
     this.onResetLines,
     this.lineGap,
@@ -49,7 +51,14 @@ class LayoutControl {
   /// Verschiebung übernehmen (ein Schritt zum Rückgängigmachen).
   final void Function(core.LayoutRef ref, core.Nudge n) onNudge;
 
-  /// Laufendes Ziehen: so weit (in sp) gegenüber dem Stand vor dem Ziehen.
+  /// Vorschau beim Ziehen: Verschiebung bzw. Abstand aller Zeilen (sp) sofort setzen, damit
+  /// das Notenblatt mitgeht. [first] = erster Schritt eines Zugs; alles Weitere gehört zum
+  /// selben Rückgängig-Schritt.
+  final void Function(core.LayoutRef ref, core.Nudge n, bool first)? onNudgeLive;
+  final void Function(double gap, bool first)? onLineGapLive;
+
+  /// Laufendes Ziehen: so weit (in sp) gegenüber dem zuletzt gesetzten Stand (mit Vorschau
+  /// nur der kleine Rest, der noch nicht auf dem Notenblatt ist).
   final drag = ValueNotifier<Offset>(Offset.zero);
 }
 

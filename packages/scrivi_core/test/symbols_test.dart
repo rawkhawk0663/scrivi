@@ -332,6 +332,61 @@ void main() {
     expect(back.scaleOf('lyrics'), 1.0);
   });
 
+  test('Grössen: Untertitel, Interpret und Griffbilder einzeln', () {
+    final e = ScoreEditor(ScoreEditor.newScore(title: 'Gross', bars: 2));
+    e.setScoreInfo(e.score.info.copyWith(subtitle: 'Unter', artist: 'Band'));
+    e.setChordLine('C | G');
+    e.setChordStyle(e.score.chordStyle.copyWith(show: 2));
+    PageDisplay page() => Engraver(e.score).layout().pages.first;
+    TextItem text(String s) => page().items.whereType<TextItem>().firstWhere((t) => t.text == s);
+    double height(String key) {
+      final h = page().handles.firstWhere((h) => h.ref.key == key);
+      return h.bottom - h.top;
+    }
+
+    final sub = text('Unter').size, artist = text('Band').size;
+    final diagrams = height('diagrams'), chord = height('chord');
+    // Ohne eigene Angabe folgt der Untertitel dem Titel
+    e.setPageSetup(e.score.pageSetup.withScale('title', 1.2));
+    expect(text('Unter').size, closeTo(sub * 1.2, 0.001));
+    var ps = e.score.pageSetup
+        .withScale('subtitle', 0.8)
+        .withScale('artist', 1.5)
+        .withScale('diagrams', 1.4)
+        .withScale('inlineDiagrams', 1.5);
+    e.setPageSetup(ps);
+    expect(text('Unter').size, closeTo(sub * 0.8, 0.001));
+    expect(text('Band').size, closeTo(artist * 1.5, 0.001));
+    expect(height('diagrams'), greaterThan(diagrams * 1.3));
+    expect(height('chord'), greaterThan(chord * 1.2));
+    // Gespeichert; Untertitel 100 % bleibt, auch wenn der Titel grösser ist
+    ps = ps.withScale('subtitle', 1.0);
+    expect(ps.scaleOf('subtitle'), 1.0);
+    e.setPageSetup(ps);
+    final back = ScriviFormat.decode(ScriviFormat.encode(e.score)).pageSetup;
+    expect(back.scaleOf('subtitle'), 1.0);
+    expect(back.scaleOf('title'), 1.2);
+    expect(back.scaleOf('inlineDiagrams'), 1.5);
+    // Gleich wie der Titel: kein eigener Eintrag
+    expect(ps.withScale('subtitle', 1.2).fontScales.containsKey('subtitle'), isFalse);
+  });
+
+  test('Ziehen mit Vorschau ist ein Rückgängig-Schritt', () {
+    final e = ScoreEditor(ScoreEditor.newScore(kind: NewPieceKind.leadSheet, title: 'Lied', bars: 2));
+    final title = Engraver(e.score).layout().pages.first.handles.firstWhere((h) => h.ref.key == 'title');
+    e.setNudge(title.ref, const Nudge(0, 1));
+    e.setNudge(title.ref, const Nudge(0, 2), joinUndo: true);
+    e.setNudge(title.ref, const Nudge(0, 3), joinUndo: true);
+    e.setPageSetup(e.score.pageSetup.copyWith(lineGap: 1.5));
+    e.setPageSetup(e.score.pageSetup.copyWith(lineGap: 2.0), joinUndo: true);
+    expect(e.score.pageSetup.lineGap, 2.0);
+    e.undo();
+    expect(e.score.pageSetup.lineGap, 1.0);
+    expect(e.nudgeOf(title.ref), const Nudge(0, 3));
+    e.undo();
+    expect(e.nudgeOf(title.ref), Nudge.zero);
+  });
+
   test('Layout: Liedtext, Fingersatz und Griffbilder verschieben', () {
     final e = ScoreEditor(ScoreEditor.newScore(title: 'Lied', bars: 2));
     e.duration = const NoteDuration(NoteValue.quarter);

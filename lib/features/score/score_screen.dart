@@ -126,8 +126,13 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
   late final _layoutControl = LayoutControl(
     selected: _layoutSel,
     onNudge: (ref, n) => apply((e) => e.setNudge(ref, n)),
+    onNudgeLive: (ref, n, first) => apply((e) => e.setNudge(ref, n, joinUndo: !first)),
     lineGap: () => 3.0 * editor.score.pageSetup.lineGap,
     fillPages: () => editor.score.pageSetup.fillPages,
+    onLineGapLive: (gap, first) => apply((e) {
+      final ps = e.score.pageSetup;
+      e.setPageSetup(ps.copyWith(lineGap: (gap / 3.0).clamp(0.3, 4.0)), joinUndo: !first);
+    }),
     onLineGap: (d) => apply((e) {
       final ps = e.score.pageSetup;
       e.setPageSetup(ps.copyWith(lineGap: ((3.0 * ps.lineGap + d) / 3.0).clamp(0.3, 4.0)));
@@ -601,7 +606,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     if (sound) _playBeat();
     _cursorTick.value++;
     setState(() {});
-    WidgetsBinding.instance.addPostFrameCallback((_) => _viewer.currentState?.revealCursor());
+    // Im Layout bleibt die Ansicht stehen (sonst rutscht das Blatt beim Ziehen weg)
+    if (!_layoutMode) WidgetsBinding.instance.addPostFrameCallback((_) => _viewer.currentState?.revealCursor());
   }
 
   /// Die Töne am Cursor kurz anspielen.
@@ -1524,11 +1530,26 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
   }
 
   /// Tastatur. Gibt true zurück, wenn die Taste verwendet wurde.
+  static const _layoutActions = {
+    'undo',
+    'redo',
+    'open',
+    'close',
+    'next-tab',
+    'prev-tab',
+    'zoom-in',
+    'zoom-out',
+    'zoom-reset',
+    'play',
+    'play-start',
+    'go-start',
+  };
+
   bool _onEditKey(KeyEvent ev) {
     final e = _editor;
     if (e == null || (ev is! KeyDownEvent && ev is! KeyRepeatEvent)) return false;
     // Eine Taste holt den Cursor zurück (Esc bei schon ausgeblendetem Cursor nicht)
-    if (_cursorHidden.value && ev.logicalKey != LogicalKeyboardKey.escape) _cursorHidden.value = false;
+    if (!_layoutMode && _cursorHidden.value && ev.logicalKey != LogicalKeyboardKey.escape) _cursorHidden.value = false;
     final hw = HardwareKeyboard.instance;
     final ctrl = hw.isControlPressed || hw.isMetaPressed;
     final shift = hw.isShiftPressed;
@@ -1538,6 +1559,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     if (combo != null) {
       final keys = core_keys.KeyBindings.instance;
       final action = keys.actionFor(combo);
+      // Im Layout nur Befehle, die nichts schreiben (Rückgängig, Reiter, Zoom, Abspielen)
+      if (_layoutMode) return action != null && _layoutActions.contains(action) && _runAction(action, select: false);
       if (action != null) return _runAction(action, select: false);
       // Umschalt erweitert die Auswahl bei Schritten und Takten
       if (combo.shift) {
@@ -2358,6 +2381,7 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
 
   @override
   void dispose() {
+    _liveTimer?.cancel();
     widget.player?.position.removeListener(_follow);
     _fling.dispose();
     _focus.dispose();
@@ -2492,8 +2516,18 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
     _layoutPointer = e.pointer;
     _layoutHandle = best;
     _layoutStart = p;
+    _dragTarget = Offset.zero;
+    _dragApplied = Offset.zero;
+    _dragFirst = true;
+    _gapAtStart = layout.lineGap?.call() ?? 3.0;
     layout.drag.value = Offset.zero;
   }
+
+  // Vorschau beim Ziehen: das Notenblatt wird laufend neu gesetzt (höchstens alle 50 ms).
+  Offset _dragTarget = Offset.zero, _dragApplied = Offset.zero;
+  bool _dragFirst = true;
+  double _gapAtStart = 3.0;
+  Timer? _liveTimer;
 
   void _layoutMove(PointerMoveEvent e) {
     if (e.pointer != _layoutPointer) return;
@@ -2501,24 +2535,50 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
     if (at == null) return;
     final d = at.$2 - _layoutStart;
     // Zeilen nur hoch und runter
-    widget.layout!.drag.value = _layoutHandle?.ref.key == 'system' ? Offset(0, d.dy) : d;
+    _dragTarget = _layoutHandle?.ref.key == 'system' ? Offset(0, d.dy) : d;
+    widget.layout!.drag.value = _dragTarget - _dragApplied;
+    _liveTimer ??= Timer(const Duration(milliseconds: 50), () {
+      _liveTimer = null;
+      if (mounted && _layoutHandle != null) _liveApply(_dragTarget);
+    });
+  }
+
+  /// Den Stand des Ziehens auf das Notenblatt übernehmen.
+  void _liveApply(Offset d) {
+    final h = _layoutHandle, layout = widget.layout;
+    if (h == null || layout == null) return;
+    if ((d - _dragApplied).distance < 0.02) return;
+    if (_allLinesDrag > 0) {
+      // Die gezogene Zeile ist die n-te auf ihrer Seite: jeder Abstand darüber wächst um ein n-tel
+      final gap = _gapAtStart + d.dy / _allLinesDrag;
+      if (layout.onLineGapLive != null) {
+        layout.onLineGapLive!(gap, _dragFirst);
+      } else {
+        layout.onLineGap?.call(d.dy / _allLinesDrag);
+      }
+    } else if (layout.onNudgeLive != null) {
+      layout.onNudgeLive!(h.ref, core.Nudge(h.dx + d.dx, h.dy + d.dy), _dragFirst);
+    } else {
+      layout.onNudge(h.ref, core.Nudge(h.dx + d.dx, h.dy + d.dy));
+    }
+    _dragFirst = false;
+    _dragApplied = d;
+    layout.drag.value = _dragTarget - _dragApplied;
   }
 
   void _layoutUp() {
-    final h = _layoutHandle, layout = widget.layout;
+    final layout = widget.layout;
+    _liveTimer?.cancel();
+    _liveTimer = null;
+    if (_layoutHandle != null && layout != null) {
+      // Zuletzt der genaue Endstand (kleine Zitterer beim Antippen zählen nicht)
+      final d = _dragTarget;
+      if (d.distance > 0.05 || _dragApplied != Offset.zero) _liveApply(d.distance > 0.05 ? d : Offset.zero);
+    }
     _layoutPointer = null;
     _layoutHandle = null;
-    if (h == null || layout == null) return;
-    final d = layout.drag.value;
-    if (_allLinesDrag > 0) {
-      // Die gezogene Zeile ist die n-te auf ihrer Seite: jeder Abstand darüber wächst um ein n-tel
-      if (d.dy.abs() > 0.05) layout.onLineGap?.call(d.dy / _allLinesDrag);
-      _allLinesDrag = 0;
-    } else if (d.distance > 0.05) {
-      // Bleibt bis zum neuen Satz an der neuen Stelle stehen
-      layout.onNudge(h.ref, core.Nudge(h.dx + d.dx, h.dy + d.dy));
-    }
-    layout.drag.value = Offset.zero;
+    _allLinesDrag = 0;
+    layout?.drag.value = Offset.zero;
   }
 
   /// Pfeiltasten schieben das gewählte Element (Umschalt: grösser), Entf bringt es zurück.
@@ -2993,7 +3053,7 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (widget.layout != null) {
-      if (_layoutKey(e)) return KeyEventResult.handled;
+      if (_layoutKey(e) || (widget.onEditKey?.call(e) ?? false)) return KeyEventResult.handled;
     } else if (widget.onEditKey?.call(e) ?? false) {
       return KeyEventResult.handled;
     }

@@ -62,19 +62,29 @@ class PageSetup {
   /// 'garamond', 'kalam'); nur was vom Grundwert abweicht.
   final Map<String, String> fonts;
 
-  /// Grösse der Texte pro Gruppe (1 = normal).
+  /// Grösse pro Gruppe (1 = normal): die Schriftgruppen und dazu Untertitel, Interpret,
+  /// Griffbilder oben auf Seite 1 und Griffbilder über den Noten (`sizeGroups`).
   final Map<String, double> fontScales;
 
   /// Gruppen, deren Schrift und Grösse man wählen kann.
   static const fontGroups = ['title', 'chord', 'lyrics', 'text'];
   static const fontKeys = ['sora', 'plex', 'garamond', 'kalam'];
+
+  /// Alles, dessen Grösse man wählen kann (Schriftgruppen und Einzelteile).
+  static const sizeGroups = ['title', 'subtitle', 'artist', 'chord', 'lyrics', 'text', 'diagrams', 'inlineDiagrams'];
+
+  /// Ohne eigene Angabe folgt der Untertitel dem Titel, der Interpret den übrigen Texten.
+  static const _sizeFallback = {'subtitle': 'title', 'artist': 'text'};
   static const _defaultFonts = {'title': 'sora', 'chord': 'sora', 'lyrics': 'plex', 'text': 'plex'};
 
   /// Schrift einer Gruppe (mit Grundwert).
   String fontOf(String group) => fonts[group] ?? _defaultFonts[group] ?? 'plex';
 
   /// Grösse einer Gruppe (1 = normal).
-  double scaleOf(String group) => fontScales[group] ?? 1.0;
+  double scaleOf(String group) {
+    final f = _sizeFallback[group];
+    return fontScales[group] ?? (f == null ? 1.0 : scaleOf(f));
+  }
 
   /// Schrift einer Gruppe setzen (Grundwert fällt aus der Liste).
   PageSetup withFont(String group, String font) => copyWith(
@@ -85,14 +95,16 @@ class PageSetup {
     },
   );
 
-  /// Grösse einer Gruppe setzen.
-  PageSetup withScale(String group, double scale) => copyWith(
-    fontScales: {
+  /// Grösse einer Gruppe setzen (gleich wie der Grundwert: fällt aus der Liste).
+  PageSetup withScale(String group, double scale) {
+    final rest = {
       for (final e in fontScales.entries)
         if (e.key != group) e.key: e.value,
-      if ((scale - 1).abs() > 0.001) group: scale,
-    },
-  );
+    };
+    final f = _sizeFallback[group];
+    final base = f == null ? 1.0 : PageSetup(fontScales: rest).scaleOf(f);
+    return copyWith(fontScales: {...rest, if ((scale - base).abs() > 0.001) group: scale});
+  }
 
   static const standard = PageSetup();
 
@@ -208,7 +220,9 @@ class PageSetup {
       fontScales: {
         if (j['fontSizes'] case final Map f)
           for (final e in f.entries)
-            if (fontGroups.contains(e.key) && e.value is num && ((e.value as num) - 1).abs() > 0.001)
+            if (sizeGroups.contains(e.key) &&
+                e.value is num &&
+                (_sizeFallback.containsKey(e.key) || ((e.value as num) - 1).abs() > 0.001))
               e.key as String: (e.value as num).toDouble().clamp(0.5, 2.0),
       },
     );

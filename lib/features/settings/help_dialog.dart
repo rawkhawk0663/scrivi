@@ -90,12 +90,12 @@ List<_HelpPage> get _pages => [
       'In layout mode, “Hide” (H key) hides an element: grey on screen, gone when printing. Empty bars: the “Hide rests” tool.',
     ),
     tr(
-      'Im Layout ändern + und − am Zeilenende die Takte pro Zeile. Strg+A wählt alle Zeilen für den Zeilenabstand.',
-      'In layout mode, + and − at the end of a line change the bars per line. Ctrl+A selects all lines for the line spacing.',
+      'Im Layout ändern + und − am Zeilenende die Takte pro Zeile. Strg+A wählt alle Zeilen für den Zeilenabstand; beim Ziehen gehen die Zeilen gleich mit.',
+      'In layout mode, + and − at the end of a line change the bars per line. Ctrl+A selects all lines for the line spacing; the lines follow as you drag.',
     ),
     tr(
-      '„Seite einrichten“ (Menü „Datei“): Papier, Ränder, Notengrösse, Schriften und Notenzeichen klassisch oder Jazz.',
-      '“Page setup” (“File” menu): paper, margins, note size, fonts and classic or jazz music symbols.',
+      '„Seite einrichten“ (Menü „Datei“): Papier, Ränder, Notengrösse, Schriften und Grössen (auch Untertitel, Interpret, Griffbilder) und Notenzeichen klassisch oder Jazz – sofort auf dem Blatt.',
+      '“Page setup” (“File” menu): paper, margins, note size, fonts and sizes (also subtitle, artist, chord diagrams) and classic or jazz music symbols – straight on the sheet.',
     ),
     tr(
       'Das Menü „Ansicht“ zeigt Seiten, Partitur oder eine endlose Zeile, Noten und/oder Tab und blendet Bereiche ein und aus.',

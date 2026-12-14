@@ -1100,28 +1100,30 @@ class Engraver {
       y += 4.2 * xs;
     }
     if (info.subtitle.isNotEmpty) {
-      y += 2.0 * ts;
+      final ss = score.pageSetup.scaleOf('subtitle');
+      y += 2.0 * ss;
       _head(
         page,
         'subtitle',
         de ? 'Untertitel' : 'Subtitle',
-        TextItem(info.subtitle, cx, y, TextRole.subtitle, 1.8 * ts, align: TextAlign.center),
+        TextItem(info.subtitle, cx, y, TextRole.subtitle, 1.8 * ss, align: TextAlign.center),
         cx,
         top,
       );
-      y += 0.6 * ts;
+      y += 0.6 * ss;
     }
     if (info.artist.isNotEmpty) {
-      y += 1.8 * xs;
+      final as = score.pageSetup.scaleOf('artist');
+      y += 1.8 * as;
       _head(
         page,
         'artist',
         de ? 'Interpret' : 'Artist',
-        TextItem(info.artist, cx, y, TextRole.credit, 1.5 * xs, align: TextAlign.center),
+        TextItem(info.artist, cx, y, TextRole.credit, 1.5 * as, align: TextAlign.center),
         cx,
         top,
       );
-      y += 0.6 * xs;
+      y += 0.6 * as;
     }
     if (info.album.isNotEmpty) {
       y += 1.6 * xs;
@@ -1414,19 +1416,21 @@ class Engraver {
       }
     }
     if (list.isEmpty) return y;
-    const nameSize = 1.35;
-    const fs = 1.0; // Bundabstand
-    const gap = 1.6;
+    // Grösse nach „Seite einrichten“ (Griffbilder oben)
+    final k = score.pageSetup.scaleOf('diagrams');
+    final nameSize = 1.35 * k;
+    final fs = 1.0 * k; // Bundabstand
+    final gap = 1.6 * k;
     final n = _track.staff.stringCount;
-    final ss = n <= 6 ? 0.8 : 0.65; // Saitenabstand
+    final ss = (n <= 6 ? 0.8 : 0.65) * k; // Saitenabstand
     const frets = 5;
     final gridW = (n - 1) * ss;
-    var cw = gridW + 2.6;
+    var cw = gridW + 2.6 * k;
     for (final (name, _) in list) {
       cw = math.max(cw, measurer.width(name, TextRole.chord, nameSize, bold: true) + 0.6);
     }
     final perRow = math.max(1, ((options.contentWidth + gap) / (cw + gap)).floor());
-    final rowH = 2.6 + frets * fs + 1.8;
+    final rowH = (2.6 + frets + 1.8) * k;
     y += 0.8;
     final y0 = y;
     final block = PageDisplay(0, 0);
@@ -1438,7 +1442,7 @@ class Engraver {
       left = math.min(left, x);
       right = math.max(right, x + total);
       for (final (name, d) in row) {
-        _diagram(block, name, d, x + (cw - gridW) / 2, y, nameSize, ss, fs, frets);
+        _diagram(block, name, d, x + (cw - gridW) / 2, y, nameSize, ss, fs, frets, k: k);
         x += cw + gap;
       }
       y += rowH;
@@ -1475,30 +1479,34 @@ class Engraver {
     double nameSize,
     double ss,
     double fs,
-    int frets,
-  ) {
+    int frets, {
+    double k = 1,
+  }) {
     final items = page.items;
     final n = d.stringCount;
     final gridW = (n - 1) * ss;
     if (name.isNotEmpty) {
-      items.add(TextItem(name, gx + gridW / 2, y + 1.1, TextRole.chord, nameSize, align: TextAlign.center, bold: true));
+      items.add(
+        TextItem(name, gx + gridW / 2, y + 1.1 * k, TextRole.chord, nameSize, align: TextAlign.center, bold: true),
+      );
     }
-    final gy = y + (name.isEmpty ? 1.1 : 2.6);
+    final gy = y + (name.isEmpty ? 1.1 : 2.6) * k;
+    final lw = 0.09 * k, half = 0.045 * k;
     final pressed = d.frets.where((f) => f > 0);
     final maxF = pressed.isEmpty ? 0 : pressed.reduce(math.max);
     final minF = pressed.isEmpty ? 1 : pressed.reduce(math.min);
     final start = maxF <= frets ? 1 : minF;
     // Gitter
     for (var i = 0; i < n; i++) {
-      items.add(LineItem(gx + i * ss, gy, gx + i * ss, gy + frets * fs, 0.09));
+      items.add(LineItem(gx + i * ss, gy, gx + i * ss, gy + frets * fs, lw));
     }
-    for (var k = 0; k <= frets; k++) {
-      items.add(LineItem(gx - 0.045, gy + k * fs, gx + gridW + 0.045, gy + k * fs, 0.09));
+    for (var r = 0; r <= frets; r++) {
+      items.add(LineItem(gx - half, gy + r * fs, gx + gridW + half, gy + r * fs, lw));
     }
     if (start == 1) {
-      items.add(LineItem(gx - 0.045, gy - 0.15, gx + gridW + 0.045, gy - 0.15, 0.3));
+      items.add(LineItem(gx - half, gy - 0.15 * k, gx + gridW + half, gy - 0.15 * k, 0.3 * k));
     } else {
-      items.add(TextItem('${start}fr', gx + gridW + 0.4, gy + fs * 0.5 + 0.35, TextRole.small, 0.95));
+      items.add(TextItem('${start}fr', gx + gridW + 0.4 * k, gy + fs * 0.5 + 0.35 * k, TextRole.small, 0.95 * k));
     }
     // Barrés
     final barreAt = <int>{};
@@ -1506,7 +1514,7 @@ class Engraver {
       final row = b.fret - start;
       if (row < 0 || row >= frets) continue;
       final cy = gy + (row + 0.5) * fs;
-      items.add(LineItem(gx + b.from * ss, cy, gx + b.to * ss, cy, 0.6, roundCap: true));
+      items.add(LineItem(gx + b.from * ss, cy, gx + b.to * ss, cy, 0.6 * k, roundCap: true));
       for (var i = b.from; i <= b.to; i++) {
         if (d.frets[i] == b.fret) barreAt.add(i);
       }
@@ -1515,16 +1523,16 @@ class Engraver {
     for (var i = 0; i < n && i < d.frets.length; i++) {
       final f = d.frets[i];
       final cx = gx + i * ss;
-      final my = gy - 0.75;
+      final my = gy - 0.75 * k;
       if (f < 0) {
-        const r = 0.22;
-        items.add(LineItem(cx - r, my - r, cx + r, my + r, 0.1));
-        items.add(LineItem(cx - r, my + r, cx + r, my - r, 0.1));
+        final r = 0.22 * k;
+        items.add(LineItem(cx - r, my - r, cx + r, my + r, 0.1 * k));
+        items.add(LineItem(cx - r, my + r, cx + r, my - r, 0.1 * k));
       } else if (f == 0) {
-        items.add(PathItem(ring(cx, my, 0.24, 0.1)));
+        items.add(PathItem(ring(cx, my, 0.24 * k, 0.1 * k)));
       } else if (!barreAt.contains(i)) {
         final row = f - start;
-        if (row >= 0 && row < frets) items.add(PathItem(circle(cx, gy + (row + 0.5) * fs, 0.3)));
+        if (row >= 0 && row < frets) items.add(PathItem(circle(cx, gy + (row + 0.5) * fs, 0.3 * k)));
       }
     }
   }
@@ -1554,8 +1562,12 @@ class Engraver {
   }
 
   /// Masse der kleinen Griffbilder über den Noten: Saiten- und Bundabstand, Bünde, Höhe.
-  static const _inlineSs = 0.55, _inlineFs = 0.62, _inlineFrets = 4;
-  static const _inlineH = 1.1 + _inlineFrets * _inlineFs + 0.35;
+  /// Grösse nach „Seite einrichten“ (Griffbilder über den Noten).
+  late final double _inlineK = score.pageSetup.scaleOf('inlineDiagrams');
+  static const _inlineFrets = 4;
+  double get _inlineSs => 0.55 * _inlineK;
+  double get _inlineFs => 0.62 * _inlineK;
+  double get _inlineH => (1.1 + _inlineFrets * 0.62 + 0.35) * _inlineK;
 
   String _fretText(Note n, bool parens) {
     var t = n.dead ? 'x' : '${n.fret}';
@@ -2842,7 +2854,7 @@ class _SystemBuilder {
       final withDiagrams = e._inlineDiagrams;
       final showText = !withDiagrams || style.show == 2;
       // Griffbilder stehen unten in der Reihe, die Namen darüber
-      final diagTop = rowTop - 0.7 - Engraver._inlineH;
+      final diagTop = rowTop - 0.7 - e._inlineH;
       final y = withDiagrams ? diagTop - 0.7 : rowTop - 0.9;
       var lastEnd = -double.infinity;
       var newTop = withDiagrams ? diagTop : rowTop;
@@ -2873,13 +2885,13 @@ class _SystemBuilder {
           final tmp = PageDisplay(0, 0);
           final gx = x0 + 0.3;
           final top = diagTop + n.dy;
-          e._diagram(tmp, '', diagram, gx, top, 1.0, Engraver._inlineSs, Engraver._inlineFs, Engraver._inlineFrets);
+          e._diagram(tmp, '', diagram, gx, top, 1.0, e._inlineSs, e._inlineFs, Engraver._inlineFrets, k: e._inlineK);
           for (final it in tmp.items) {
             add(it);
           }
-          right = math.max(right, gx + (diagram.stringCount - 1) * Engraver._inlineSs);
+          right = math.max(right, gx + (diagram.stringCount - 1) * e._inlineSs);
           hTop = math.min(hTop, top);
-          hBottom = math.max(hBottom, top + Engraver._inlineH);
+          hBottom = math.max(hBottom, top + e._inlineH);
         }
         _ghost = false;
         _nudge = Nudge.zero;
