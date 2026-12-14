@@ -72,8 +72,8 @@ List<_HelpPage> get _pages => [
       'All tools are on the left, the most important ones next to the cursor. Ctrl+K finds any tool.',
     ),
     tr(
-      'K Akkord, Y Liedtext, L Haltebogen, S Bindebogen, T Triole. Strg+Z macht rückgängig.',
-      'K chord, Y lyrics, L tie, S slur, T triplet. Ctrl+Z undoes.',
+      'K Akkord, Y Liedtext, L Haltebogen, S Bindebogen, T Triole. Strg+Z macht rückgängig. Andere Tasten: Einstellungen → Tastenkürzel.',
+      'K chord, Y lyrics, L tie, S slur, T triplet. Ctrl+Z undoes. Other keys: Settings → Keyboard shortcuts.',
     ),
     tr(
       'Vorspielen: Mit dem Mikrofon (Taste M) oder einem MIDI-Keyboard schreibt Scrivi mit, was du spielst.',

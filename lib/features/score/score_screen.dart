@@ -13,6 +13,7 @@ import 'package:scrivi_core/scrivi_core.dart' as core;
 
 import '../../app/device_settings.dart';
 import '../../app/error_log.dart';
+import '../../app/key_bindings.dart' as core_keys;
 import '../../app/l10n.dart';
 import '../../app/mic_listener.dart';
 import '../../app/midi_input.dart';
@@ -1532,71 +1533,20 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     final ctrl = hw.isControlPressed || hw.isMetaPressed;
     final shift = hw.isShiftPressed;
     final k = ev.logicalKey;
-    // Alt + 1 … 4: Stimme wählen
-    if (hw.isAltPressed && !ctrl) {
-      const digits = [
-        LogicalKeyboardKey.digit1,
-        LogicalKeyboardKey.digit2,
-        LogicalKeyboardKey.digit3,
-        LogicalKeyboardKey.digit4,
-      ];
-      final v = digits.indexOf(k);
-      if (v >= 0) {
-        apply((e) => e.setVoice(v));
-        return true;
+    // Tastenkürzel nach der gewählten Belegung (Einstellungen → Tastenkürzel)
+    final combo = core_keys.KeyCombo.fromEvent(ev);
+    if (combo != null) {
+      final keys = core_keys.KeyBindings.instance;
+      final action = keys.actionFor(combo);
+      if (action != null) return _runAction(action, select: false);
+      // Umschalt erweitert die Auswahl bei Schritten und Takten
+      if (combo.shift) {
+        final plain = core_keys.KeyCombo(combo.key, ctrl: combo.ctrl, alt: combo.alt);
+        final a = keys.actionFor(plain);
+        if (a != null && core_keys.KeyBindings.selecting.contains(a)) return _runAction(a, select: true);
       }
     }
-    if (ctrl) {
-      if (k == LogicalKeyboardKey.keyZ) {
-        apply((e) => shift ? e.redo() : e.undo());
-      } else if (k == LogicalKeyboardKey.keyY) {
-        apply((e) => e.redo());
-      } else if (k == LogicalKeyboardKey.keyC) {
-        copy();
-      } else if (k == LogicalKeyboardKey.keyX) {
-        cut();
-      } else if (k == LogicalKeyboardKey.keyV) {
-        paste();
-      } else if (k == LogicalKeyboardKey.keyA) {
-        apply((e) => e.selectAll());
-      } else if (k == LogicalKeyboardKey.keyS) {
-        shift ? saveAs() : save();
-      } else if (k == LogicalKeyboardKey.keyO) {
-        _openFile();
-      } else if (k == LogicalKeyboardKey.keyN && widget.onOpenPiece != null) {
-        widget.onOpenPiece!();
-      } else if (k == LogicalKeyboardKey.keyW && widget.onClose != null) {
-        _leave();
-      } else if (k == LogicalKeyboardKey.tab && widget.onNextTab != null) {
-        widget.onNextTab!(shift ? -1 : 1);
-      } else if (k == LogicalKeyboardKey.keyE) {
-        exportPiece();
-      } else if (k == LogicalKeyboardKey.keyP) {
-        printPiece();
-      } else if (k == LogicalKeyboardKey.keyK || k == LogicalKeyboardKey.keyF) {
-        showToolSearch(context, this);
-      } else if (k == LogicalKeyboardKey.equal ||
-          k == LogicalKeyboardKey.add ||
-          k == LogicalKeyboardKey.numpadAdd ||
-          ev.character == '+') {
-        _viewer.currentState?.zoomBy(1.25); // Strg + Plus: grösser
-      } else if (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract) {
-        _viewer.currentState?.zoomBy(1 / 1.25);
-      } else if (k == LogicalKeyboardKey.digit0 || k == LogicalKeyboardKey.numpad0) {
-        _viewer.currentState?.reset();
-      } else if (k == LogicalKeyboardKey.arrowLeft) {
-        apply((e) => e.moveBar(-1, select: shift));
-      } else if (k == LogicalKeyboardKey.arrowRight) {
-        apply((e) => e.moveBar(1, select: shift));
-      } else {
-        return false;
-      }
-      return true;
-    }
-    if (k == LogicalKeyboardKey.space) {
-      _togglePlay();
-      return true;
-    }
+    if (ctrl || hw.isAltPressed) return false;
     // Bundzahlen: zwei Ziffern kurz nacheinander ergeben eine zweistellige Zahl
     final digit = int.tryParse(ev.character ?? '');
     if (digit != null && digit >= 0 && digit <= 9 && e.stringed) {
@@ -1622,35 +1572,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       apply((e) => e.inputStep(steps[ch]!, addToChord: shift), sound: true);
       return true;
     }
-    if (k == LogicalKeyboardKey.arrowLeft) {
-      apply((e) => e.moveBeat(-1, select: shift));
-    } else if (k == LogicalKeyboardKey.arrowRight) {
-      apply((e) => e.moveBeat(1, select: shift));
-    } else if (k == LogicalKeyboardKey.arrowUp) {
-      apply((e) => shift ? e.transposeSelection(1) : e.moveString(1), sound: shift);
-    } else if (k == LogicalKeyboardKey.arrowDown) {
-      apply((e) => shift ? e.transposeSelection(-1) : e.moveString(-1), sound: shift);
-    } else if (k == LogicalKeyboardKey.delete || k == LogicalKeyboardKey.backspace) {
-      apply((e) => e.toRest());
-    } else if (ch == '+' || k == LogicalKeyboardKey.numpadAdd) {
-      apply((e) => e.setDuration(_shorter(e)));
-    } else if (ch == '-' || k == LogicalKeyboardKey.numpadSubtract) {
-      apply((e) => e.setDuration(_longer(e)));
-    } else if (ch == '.' || k == LogicalKeyboardKey.numpadDecimal) {
-      apply((e) => e.toggleDot());
-    } else if (ch == 'M') {
-      toggleMic();
-    } else if (ch == 'T') {
-      apply((e) => e.toggleTriplet());
-    } else if (ch == 'L') {
-      apply((e) => e.toggleTie(), sound: true);
-    } else if (ch == 'S') {
-      apply((e) => e.toggleSlur());
-    } else if (ch == 'K') {
-      editChord();
-    } else if (ch == 'Y') {
-      editLyrics();
-    } else if (k == LogicalKeyboardKey.escape) {
+    if (k == LogicalKeyboardKey.escape) {
       // Esc: Auswahl weg; ohne Auswahl alles abwählen (Cursor und Leiste ausblenden)
       if (e.anchor != null) {
         apply((e) => e.anchor = null);
@@ -1659,6 +1581,70 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       }
     } else {
       return false;
+    }
+    return true;
+  }
+
+  /// Eine Aktion der Tastenbelegung ausführen: ein Werkzeug (nach seiner Kennung) oder ein Befehl.
+  bool _runAction(String id, {bool select = false}) {
+    final e = _editor;
+    if (e == null) return false;
+    switch (id) {
+      case 'undo':
+        apply((e) => e.undo());
+      case 'redo':
+        apply((e) => e.redo());
+      case 'select-all':
+        apply((e) => e.selectAll());
+      case 'open':
+        _openFile();
+      case 'close':
+        if (widget.onClose == null) return false;
+        _leave();
+      case 'next-tab' || 'prev-tab':
+        if (widget.onNextTab == null) return false;
+        widget.onNextTab!(id == 'next-tab' ? 1 : -1);
+      case 'search':
+        showToolSearch(context, this);
+      case 'zoom-in':
+        _viewer.currentState?.zoomBy(1.25);
+      case 'zoom-out':
+        _viewer.currentState?.zoomBy(1 / 1.25);
+      case 'zoom-reset':
+        _viewer.currentState?.reset();
+      case 'play':
+        _togglePlay();
+      case 'play-start':
+        _player?.rewind();
+        apply((e) => e.setCursor(0, 0));
+        _togglePlay();
+      case 'go-start':
+        _player?.rewind();
+        apply((e) => e.setCursor(0, 0));
+      case 'prev-beat':
+        apply((e) => e.moveBeat(-1, select: select));
+      case 'next-beat':
+        apply((e) => e.moveBeat(1, select: select));
+      case 'prev-bar':
+        apply((e) => e.moveBar(-1, select: select));
+      case 'next-bar':
+        apply((e) => e.moveBar(1, select: select));
+      case 'string-up':
+        apply((e) => e.moveString(1));
+      case 'string-down':
+        apply((e) => e.moveString(-1));
+      case 'shorter':
+        apply((e) => e.setDuration(_shorter(e)));
+      case 'longer':
+        apply((e) => e.setDuration(_longer(e)));
+      case 'octave-up':
+        apply((e) => e.transposeSelection(12), sound: true);
+      case 'octave-down':
+        apply((e) => e.transposeSelection(-12), sound: true);
+      default:
+        final tool = allTools.where((t) => t.id == id).firstOrNull;
+        if (tool == null || !tool.fits(e) || !(tool.enabled?.call(e) ?? true)) return false;
+        tool.run(this);
     }
     return true;
   }

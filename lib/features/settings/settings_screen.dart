@@ -10,6 +10,7 @@ import '../../app/version.dart';
 import '../../widgets/visuals.dart';
 import 'about_page.dart';
 import 'help_dialog.dart';
+import 'keys_page.dart';
 
 /// Einstellungen: Darstellung, Sprache und „Über Scrivi“.
 class SettingsScreen extends StatelessWidget {
@@ -117,6 +118,22 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.keyboard_outlined, size: 32),
+                  title: Text(tr('Tastenkürzel', 'Keyboard shortcuts')),
+                  subtitle: Text(
+                    tr(
+                      'Belegung wählen (Scrivi, Sibelius, Guitar Pro 7), eigene Tasten, exportieren und importieren',
+                      'Choose a layout (Scrivi, Sibelius, Guitar Pro 7), your own keys, export and import',
+                    ),
+                    style: TextStyle(color: c.muted),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const KeysPage())),
                 ),
               ),
               const SizedBox(height: 14),

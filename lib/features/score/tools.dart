@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:scrivi_core/scrivi_core.dart' as core;
 
+import '../../app/key_bindings.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/files/volti_link.dart';
@@ -179,7 +180,11 @@ class ToolDef {
   bool fits(core.ScoreEditor e) => (!stringedOnly || e.stringed) && (!drumsOnly || e.percussion);
 
   String get name => tr(de, en);
-  String get tooltip => shortcut == null ? name : '$name   $shortcut';
+
+  /// Taste nach der gewählten Belegung (Einstellungen → Tastenkürzel), sonst der feste Hinweis.
+  String? get keyLabel => KeyBindings.instance.labelOf(id) ?? (KeyBindings.instance.knows(id) ? null : shortcut);
+
+  String get tooltip => keyLabel == null ? name : '$name   $keyLabel';
 
   bool matches(String q) {
     final s = q.toLowerCase().trim();
@@ -1541,9 +1546,9 @@ Future<void> showToolSearch(BuildContext context, ToolHost host) async {
                           ),
                           title: Text(t.name),
                           subtitle: Text(t.group.label),
-                          trailing: t.shortcut == null
+                          trailing: t.keyLabel == null
                               ? null
-                              : Text(t.shortcut!, style: TextStyle(color: context.scrivi.muted)),
+                              : Text(t.keyLabel!, style: TextStyle(color: context.scrivi.muted)),
                           onTap: () => Navigator.pop(context, t),
                         ),
                     ],

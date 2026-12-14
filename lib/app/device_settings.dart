@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:scrivi_core/scrivi_core.dart' as core;
 
 import 'error_log.dart';
+import 'key_bindings.dart';
 import 'l10n.dart';
 import 'sounds.dart';
 
@@ -46,6 +47,20 @@ class DeviceSettings {
     }
     if (data['fingersatz_gezeigt'] != true) openToolGroups.value = {...openToolGroups.value, 'finger'};
     if (data['schlagzeug_gezeigt'] != true) openToolGroups.value = {...openToolGroups.value, 'drums'};
+    // Tastenkürzel: gewählte Belegung und eigene Änderungen (`tasten`); jede Änderung wird gesichert
+    KeyBindings.instance = KeyBindings.fromJson(data['tasten'])..addListener(_saveKeys);
+  }
+
+  void _saveKeys() {
+    final k = KeyBindings.instance;
+    if (k.preset == 'scrivi' && !k.hasCustom) {
+      _data.remove('tasten');
+    } else {
+      _data['tasten'] = k.toJson()
+        ..remove('format')
+        ..remove('version');
+    }
+    _save();
   }
 
   final File? _file;

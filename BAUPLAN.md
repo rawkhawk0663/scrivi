@@ -522,3 +522,4 @@ lokal zum Prüfen.
 
 ### Nachtrag 14.12.2026: Ausblenden
 - ✅ Elemente ausblenden (Pausen, Tempo, Akkorde, Texte, Kopf, Griffbilder …): am Bildschirm grau, beim Drucken und Exportieren weg.
+- ✅ Tastenkürzel: Belegungen Scrivi, Sibelius, Guitar Pro 7; eigene Tasten; Export und Import.
