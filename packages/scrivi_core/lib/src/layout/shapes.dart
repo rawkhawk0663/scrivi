@@ -74,12 +74,23 @@ List<DisplayItem> bendArrow(double x1, double y1, double x2, double y2, {double 
 }
 
 /// Eine Zeichenliste um (dx, dy) verschieben.
-DisplayItem shift(DisplayItem it, double dx, double dy) {
+/// Um ([dx], [dy]) verschoben; mit [ghost] als ausgeblendet markiert (sonst wie bisher).
+DisplayItem shift(DisplayItem it, double dx, double dy, {bool? ghost}) {
+  final gh = ghost ?? it.ghost;
   switch (it) {
     case GlyphItem g:
-      return GlyphItem(g.name, g.x + dx, g.y + dy, scale: g.scale);
+      return GlyphItem(g.name, g.x + dx, g.y + dy, scale: g.scale, ghost: gh);
     case LineItem l:
-      return LineItem(l.x1 + dx, l.y1 + dy, l.x2 + dx, l.y2 + dy, l.thickness, dash: l.dash, roundCap: l.roundCap);
+      return LineItem(
+        l.x1 + dx,
+        l.y1 + dy,
+        l.x2 + dx,
+        l.y2 + dy,
+        l.thickness,
+        dash: l.dash,
+        roundCap: l.roundCap,
+        ghost: gh,
+      );
     case RectItem r:
       return RectItem(
         r.x + dx,
@@ -89,9 +100,20 @@ DisplayItem shift(DisplayItem it, double dx, double dy) {
         fill: r.fill,
         thickness: r.thickness,
         background: r.background,
+        ghost: gh,
       );
     case TextItem t:
-      return TextItem(t.text, t.x + dx, t.y + dy, t.role, t.size, align: t.align, bold: t.bold, italic: t.italic);
+      return TextItem(
+        t.text,
+        t.x + dx,
+        t.y + dy,
+        t.role,
+        t.size,
+        align: t.align,
+        bold: t.bold,
+        italic: t.italic,
+        ghost: gh,
+      );
     case PathItem p:
       final c = p.commands;
       final out = <double>[];
@@ -111,7 +133,7 @@ DisplayItem shift(DisplayItem it, double dx, double dy) {
         }
         i += 1 + n * 2;
       }
-      return PathItem(out, fill: p.fill, thickness: p.thickness);
+      return PathItem(out, fill: p.fill, thickness: p.thickness, ghost: gh);
   }
 }
 

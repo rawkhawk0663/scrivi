@@ -136,6 +136,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       e.setPageSetup(e.score.pageSetup.copyWith(lineGap: 1.0, fillPages: false));
       e.clearSystemNudges();
     }),
+    onToggleHidden: (ref) => apply((e) => e.toggleHidden(ref)),
+    isHidden: (ref) => editor.isHidden(ref),
   );
 
   void _setLayoutMode(bool on) {
@@ -253,7 +255,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     final score = _editor?.score ?? _score;
     if (score == null) return;
     try {
-      final options = _layoutOptions;
+      final options = _screenOptions;
       // Eingaben in der Ansicht „transponiert“ zurückrechnen
       _editor?.viewShift = _transposed ? score.tracks[_track].instrumentKey : 0;
       // Umbrüche und Verschiebungen gelten für diese Ansicht (Partitur oder Einzelstimme)
@@ -287,6 +289,19 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     endless: _endless,
     transposed: _transposed,
   );
+
+  /// Am Bildschirm: Ausgeblendetes grau zeigen (Drucken und Exportieren lassen es weg).
+  core.LayoutOptions get _screenOptions {
+    final o = _layoutOptions;
+    return core.LayoutOptions(
+      showTab: o.showTab,
+      showNotation: o.showNotation,
+      germanNoteNames: o.germanNoteNames,
+      endless: o.endless,
+      transposed: o.transposed,
+      showHidden: true,
+    );
+  }
 
   ScoreExport? get _export {
     final score = _editor?.score ?? _score;
@@ -2563,6 +2578,11 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
       layout.onNudge(h.ref, core.Nudge(now.dx + d.dx, now.dy + d.dy));
       return true;
     }
+    // H: aus- bzw. einblenden
+    if (k == LogicalKeyboardKey.keyH && !hw.isControlPressed && LayoutControl.canHide(h.ref)) {
+      layout.onToggleHidden?.call(h.ref);
+      return true;
+    }
     if (k == LogicalKeyboardKey.delete || k == LogicalKeyboardKey.backspace) {
       layout.onNudge(h.ref, core.Nudge.zero);
       return true;
@@ -3168,6 +3188,10 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
                         onPageSetup: () => widget.onPageSetup?.call(),
                         spaceMm: widget.pages.isEmpty ? 1.75 : widget.pages.first.spaceMm,
                         onDone: () => widget.onLayoutDone?.call(),
+                        hidden: h != null && LayoutControl.canHide(h.ref)
+                            ? (widget.layout!.isHidden?.call(h.ref) ?? false)
+                            : null,
+                        onToggleHidden: h == null ? null : () => widget.layout!.onToggleHidden?.call(h.ref),
                       );
                     },
                   ),

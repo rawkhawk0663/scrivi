@@ -21,6 +21,8 @@ String pageToSvg(PageDisplay page, {double unit = 10, Map<TextRole, String>? fon
   }
   b.writeln('</defs>');
   for (final it in page.items) {
+    // Ausgeblendetes blass (nur wenn der Notensatz es überhaupt zeigt)
+    if (it.ghost) b.write('<g opacity="0.3">');
     switch (it) {
       case GlyphItem g:
         final s = unit * g.scale;
@@ -62,6 +64,7 @@ String pageToSvg(PageDisplay page, {double unit = 10, Map<TextRole, String>? fon
           '<text x="${n(t.x)}" y="${n(t.y)}" font-family="$family" font-size="${n(t.size)}" text-anchor="$anchor"$weight$style>${_esc(t.text)}</text>',
         );
     }
+    if (it.ghost) b.writeln('</g>');
   }
   b.writeln('</svg>');
   return b.toString();

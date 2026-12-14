@@ -110,4 +110,59 @@ void main() {
     ).layout().pages.first.items.whereType<GlyphItem>().map((g) => g.name);
     expect(names, contains('noteheadWhole'));
   });
+
+  test('Ausblenden: Pausen, Tempo, Akkord – am Bildschirm grau, beim Drucken weg', () {
+    final e = ScoreEditor(ScoreEditor.newScore(kind: NewPieceKind.leadSheet, bars: 2));
+    e.duration = const NoteDuration(NoteValue.half);
+    e.inputHeard(67);
+    e.cursor = const EditCursor();
+    e.setChord('G7');
+    List<DisplayItem> items({bool screen = false}) =>
+        Engraver(e.score, options: LayoutOptions(showHidden: screen)).layout().pages.first.items;
+    int rests(List<DisplayItem> it, {bool? ghost}) =>
+        it.whereType<GlyphItem>().where((g) => g.name.startsWith('rest') && (ghost == null || g.ghost == ghost)).length;
+    final restsBefore = rests(items());
+    expect(restsBefore, greaterThan(0));
+
+    // Takt 2 ganz leer: alle Pausen dort ausblenden
+    e.cursor = const EditCursor(bar: 1);
+    expect(e.hasRests, isTrue);
+    e.toggleRestsHidden();
+    expect(e.restsHidden, isTrue);
+    expect(rests(items()), lessThan(restsBefore));
+    expect(rests(items(screen: true), ghost: true), greaterThan(0));
+    expect(rests(items(screen: true)), restsBefore);
+
+    // Tempo und Akkord
+    final tempo = items().whereType<TextItem>().where((t) => t.role == TextRole.tempo).length;
+    e.setHidden(const LayoutRef('tempo', bar: 0), true);
+    expect(items().whereType<TextItem>().where((t) => t.role == TextRole.tempo).length, tempo - 1);
+    expect(items(screen: true).whereType<TextItem>().where((t) => t.role == TextRole.tempo && t.ghost), hasLength(1));
+    final chordRef = const LayoutRef('chord', track: 0, bar: 0, voice: 0, beat: 0);
+    expect(items().whereType<TextItem>().any((t) => t.role == TextRole.chord), isTrue);
+    e.toggleHidden(chordRef);
+    expect(e.isHidden(chordRef), isTrue);
+    expect(items().whereType<TextItem>().any((t) => t.role == TextRole.chord), isFalse);
+    expect(
+      items(screen: true).whereType<TextItem>().where((t) => t.role == TextRole.chord).every((t) => t.ghost),
+      isTrue,
+    );
+
+    // Kopf: Titel
+    e.setScoreInfo(e.score.info.copyWith(title: 'Leer'));
+    e.setHidden(const LayoutRef('title'), true);
+    expect(items().whereType<TextItem>().any((t) => t.text == 'Leer'), isFalse);
+    expect(items(screen: true).whereType<TextItem>().singleWhere((t) => t.text == 'Leer').ghost, isTrue);
+
+    // Gespeichert, und Rückgängig holt alles zurück
+    final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
+    expect(back.isHidden(chordRef), isTrue);
+    expect(back.isHidden(const LayoutRef('tempo', bar: 0)), isTrue);
+    expect(back.isHidden(const LayoutRef('title')), isTrue);
+    expect(back.tracks[0].bars[1].voices[0].beats.every((b) => b.hidden.contains('rest')), isTrue);
+    e.setHidden(const LayoutRef('title'), false);
+    expect(e.isHidden(const LayoutRef('title')), isFalse);
+    e.undo();
+    expect(e.isHidden(const LayoutRef('title')), isTrue);
+  });
 }

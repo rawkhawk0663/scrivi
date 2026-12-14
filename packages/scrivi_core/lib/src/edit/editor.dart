@@ -1825,6 +1825,87 @@ class ScoreEditor {
     _done();
   }
 
+  // ───────────────────────── Ausblenden ─────────────────────────
+
+  /// Ist das Element ausgeblendet (am Bildschirm grau, beim Drucken nicht zu sehen)?
+  bool isHidden(LayoutRef ref) => _score.isHidden(ref);
+
+  /// Element ein- bzw. ausblenden: Angaben im Kopf und Fuss, Griffbilder, Formteil, Tempo und die
+  /// Zeichen an einem Schlag (Akkord, Text, Dynamik, Liedtext, Fingersatz, P.M., let ring, Bogen,
+  /// Hinweise, Bending, Gabel, Pause). Gilt in allen Ansichten.
+  void setHidden(LayoutRef ref, bool hide) {
+    if (isHidden(ref) == hide) return;
+    Set<String> put(Set<String> set) => hide ? {...set, ref.key} : ({...set}..remove(ref.key));
+    final bar = ref.bar;
+    if (bar != null && ref.beat != null && _beatAt(ref) == null) return;
+    if (bar != null && ref.key == 'tempo' && !_score.tempos.any((t) => t.bar == bar)) return;
+    _begin();
+    if (bar == null) {
+      final next = put(_score.hidden);
+      _score.hidden
+        ..clear()
+        ..addAll(next);
+    } else if (ref.key == 'tempo') {
+      for (var i = 0; i < _score.tempos.length; i++) {
+        final t = _score.tempos[i];
+        if (t.bar != bar) continue;
+        _score.tempos[i] = TempoMark(
+          bar: t.bar,
+          position: t.position,
+          bpm: t.bpm,
+          unit: t.unit,
+          dotted: t.dotted,
+          visible: !hide,
+        );
+      }
+    } else if (ref.beat == null) {
+      final mb = _score.masterBars[bar];
+      _score.masterBars[bar] = mb.copyWith(hidden: put(mb.hidden));
+    } else {
+      final beats = _score.tracks[ref.track ?? track].bars[bar].voices[ref.voice ?? 0].beats;
+      beats[ref.beat!] = beats[ref.beat!].copyWith(hidden: put(beats[ref.beat!].hidden));
+    }
+    _done();
+  }
+
+  void toggleHidden(LayoutRef ref) => setHidden(ref, !isHidden(ref));
+
+  /// Pausen, um die es geht: in der Auswahl, sonst alle im Takt am Cursor (Stimme am Cursor).
+  List<(int, int)> get _restTargets {
+    final out = <(int, int)>[];
+    final s = selection;
+    final where = s == null ? [for (var i = 0; i < beatsOf(cursor.bar).length; i++) (cursor.bar, i)] : _range(s);
+    for (final (bar, i) in where) {
+      final beats = beatsOf(bar);
+      if (i < beats.length && beats[i].isRest && beats[i].grace == GraceType.none) out.add((bar, i));
+    }
+    return out;
+  }
+
+  /// Sind die Pausen in der Auswahl (sonst im Takt am Cursor) ausgeblendet?
+  bool get restsHidden {
+    final t = _restTargets;
+    return t.isNotEmpty && t.every((p) => beatsOf(p.$1)[p.$2].hidden.contains('rest'));
+  }
+
+  /// Gibt es dort Pausen?
+  bool get hasRests => _restTargets.isNotEmpty;
+
+  /// Pausen der Auswahl (sonst des ganzen Takts am Cursor) aus- bzw. wieder einblenden: so bleibt ein
+  /// Takt leer, zum Beispiel zum Ausfüllen von Hand.
+  void toggleRestsHidden() {
+    final targets = _restTargets;
+    if (targets.isEmpty) return;
+    final hide = !restsHidden;
+    _begin();
+    for (final (bar, i) in targets) {
+      final beats = beatsOf(bar);
+      final b = beats[i];
+      beats[i] = b.copyWith(hidden: hide ? {...b.hidden, 'rest'} : ({...b.hidden}..remove('rest')));
+    }
+    _done();
+  }
+
   /// Kennung für Volti setzen (beim ersten Senden). Kein Schritt zum Rückgängigmachen, aber das Stück
   /// gilt als geändert und wird gesichert.
   void setVoltiId(String id) {

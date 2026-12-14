@@ -116,6 +116,15 @@ class PagePictures {
     final paper = Paint()..color = const Color(0xFFFFFFFF);
     canvas.drawRect(Rect.fromLTWH(0, 0, page.width, page.height), paper);
     for (final it in page.items) {
+      // Ausgeblendet: blass (nur am Bildschirm; beim Drucken fehlt es ganz)
+      if (it.ghost) canvas.saveLayer(null, Paint()..color = const Color(0x55000000));
+      _paintItem(canvas, page, it, ink, paper);
+      if (it.ghost) canvas.restore();
+    }
+  }
+
+  static void _paintItem(Canvas canvas, core.PageDisplay page, core.DisplayItem it, Paint ink, Paint paper) {
+    {
       switch (it) {
         case core.GlyphItem g:
           canvas.save();
@@ -133,7 +142,7 @@ class PagePictures {
             canvas.drawLine(Offset(l.x1, l.y1), Offset(l.x2, l.y2), p);
           } else {
             final total = (Offset(l.x2, l.y2) - Offset(l.x1, l.y1)).distance;
-            if (total <= 0) continue;
+            if (total <= 0) return;
             final dir = (Offset(l.x2, l.y2) - Offset(l.x1, l.y1)) / total;
             var d = 0.0;
             while (d < total) {

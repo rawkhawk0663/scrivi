@@ -373,6 +373,17 @@ final List<ToolDef> allTools = [
     run: (h) => h.apply((e) => e.toRest()),
   ),
   ToolDef(
+    id: 'hide-rests',
+    group: ToolGroup.notes,
+    look: const IconLook(Icons.visibility_off_outlined),
+    de: 'Pausen ausblenden (Auswahl, sonst ganzer Takt)',
+    en: 'Hide rests (selection, otherwise whole bar)',
+    keywords: const ['leer', 'empty', 'unsichtbar', 'invisible', 'grau', 'grey', 'drucken', 'print'],
+    active: (e) => e.restsHidden,
+    enabled: (e) => e.hasRests,
+    run: (h) => h.apply((e) => e.toggleRestsHidden()),
+  ),
+  ToolDef(
     id: 'tie',
     group: ToolGroup.notes,
     look: const TextLook('‿'),

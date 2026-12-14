@@ -56,6 +56,7 @@ class ScriviFormat {
     'chordStyle': s.chordStyle.isStandard ? null : s.chordStyle.toJson(),
     'volti': s.voltiId,
     'nudges': _nudges(s.nudges),
+    'hidden': _hidden(s.hidden),
     'layouts': s.ownLayouts.isEmpty ? null : (s.ownLayouts.toList()..sort()),
     'viewNudges': s.viewNudges.isEmpty
         ? null
@@ -110,6 +111,7 @@ class ScriviFormat {
     'directions': [for (final d in m.directions) d.name],
     'swing': m.swing,
     'nudges': _nudges(m.nudges),
+    'hidden': _hidden(m.hidden),
     'break': m.breakAfter == 0 ? null : m.breakAfter,
     'views': _barViews(m),
   });
@@ -129,6 +131,14 @@ class ScriviFormat {
   static double _r(double v) => (v * 100).roundToDouble() / 100;
 
   /// Verschiebungen: {"chord": [dx, dy]}; leere weglassen.
+  /// Ausgeblendete Elemente als sortierte Liste (leer = weglassen).
+  static List<String>? _hidden(Set<String> h) => h.isEmpty ? null : (h.toList()..sort());
+
+  static Set<String> _readHidden(Object? j) => {
+    for (final v in _list(j))
+      if (v is String) v,
+  };
+
   static Map<String, dynamic>? _nudges(Map<String, Nudge> n) {
     final out = {
       for (final e in n.entries)
@@ -230,6 +240,7 @@ class ScriviFormat {
       'pedal': b.pedal == 0 ? null : b.pedal,
       'slur': b.slur == 0 ? null : b.slur,
       'nudges': _nudges(b.nudges),
+      'hidden': _hidden(b.hidden),
     });
   }
 
@@ -305,6 +316,7 @@ class ScriviFormat {
       chordStyle: ChordStyle.fromJson(j['chordStyle']),
       voltiId: j['volti'] is String ? j['volti'] as String : null,
       nudges: {..._readNudges(j['nudges'])},
+      hidden: _readHidden(j['hidden']),
       ownLayouts: {
         for (final v in _list(j['layouts']))
           if (v is String) v,
@@ -344,6 +356,7 @@ class ScriviFormat {
       freeTime: _bool(m['freeTime']),
       swing: _bool(m['swing']),
       nudges: _readNudges(m['nudges']),
+      hidden: _readHidden(m['hidden']),
       breakAfter: _int(m['break']).clamp(-1, 2),
       viewBreaks: {
         for (final e in _map(m['views']).entries)
@@ -449,6 +462,7 @@ class ScriviFormat {
       pedal: _int(b['pedal']).clamp(0, 3),
       slur: _int(b['slur']).clamp(0, 3),
       nudges: _readNudges(b['nudges']),
+      hidden: _readHidden(b['hidden']),
     );
   }
 

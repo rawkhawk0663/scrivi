@@ -59,6 +59,7 @@ class ScoreEngraver {
       showChordDiagrams: false,
       germanNoteNames: options.germanNoteNames,
       transposed: options.transposed,
+      showHidden: options.showHidden,
     );
     if (idx.length <= 1 || score.masterBars.isEmpty) {
       return Engraver(score, trackIndex: idx.isEmpty ? 0 : idx.first, options: opts, measurer: measurer).layout();

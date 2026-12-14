@@ -519,3 +519,6 @@ lokal zum Prüfen.
 ### Nachtrag 29.11.2026: Jazz-Klassiker
 - ✅ Zehn gemeinfreie Stücke als Beispiele (Karte „Jazz-Klassiker“ auf der Startseite), nach den Original-Notenblättern geschrieben.
 - Offen, weil keine freie Vorlage mit Gesangsstimme gefunden wurde (nicht aus dem Gedächtnis schreiben): Indiana, Yes Sir That's My Baby, King Porter Stomp, In a Mist, The Man I Love, Someone to Watch Over Me, 'S Wonderful (nur Tanzorchester-Stimmen), Oh Lady Be Good, Tea for Two, Just a Closer Walk with Thee, Down by the Riverside, Careless Love. Bringt der Besitzer ein Notenblatt, werden sie nachgetragen.
+
+### Nachtrag 14.12.2026: Ausblenden
+- ✅ Elemente ausblenden (Pausen, Tempo, Akkorde, Texte, Kopf, Griffbilder …): am Bildschirm grau, beim Drucken und Exportieren weg.

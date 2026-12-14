@@ -86,6 +86,10 @@ List<_HelpPage> get _pages => [
       'The “Layout” button at the top: move title, chords, text, slurs and lines with your finger or the mouse.',
     ),
     tr(
+      'Im Layout blendet „Ausblenden“ (Taste H) ein Element aus: am Bildschirm grau, beim Drucken weg. Leere Takte: Werkzeug „Pausen ausblenden“.',
+      'In layout mode, “Hide” (H key) hides an element: grey on screen, gone when printing. Empty bars: the “Hide rests” tool.',
+    ),
+    tr(
       'Im Layout ändern + und − am Zeilenende die Takte pro Zeile. Strg+A wählt alle Zeilen für den Zeilenabstand.',
       'In layout mode, + and − at the end of a line change the bars per line. Ctrl+A selects all lines for the line spacing.',
     ),

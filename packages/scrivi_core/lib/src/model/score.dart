@@ -2,6 +2,7 @@ import 'chord_symbol.dart';
 import 'fraction.dart';
 import 'page_setup.dart';
 import 'pitch.dart';
+import '../render/display.dart' show LayoutRef;
 
 export 'chord_symbol.dart' show ChordStyle;
 export 'page_setup.dart';
@@ -35,10 +36,30 @@ class Score {
     this.voltiId,
     Map<String, Map<String, Nudge>>? viewNudges,
     Set<String>? ownLayouts,
+    Set<String>? hidden,
   }) : tempos = tempos ?? [],
        nudges = nudges ?? {},
        viewNudges = viewNudges ?? {},
-       ownLayouts = ownLayouts ?? {};
+       ownLayouts = ownLayouts ?? {},
+       hidden = hidden ?? {};
+
+  /// Ausgeblendete Angaben im Kopf und Fuss (Schlüssel wie bei [nudges], auch 'diagrams'): am
+  /// Bildschirm grau, beim Drucken nicht zu sehen.
+  final Set<String> hidden;
+
+  /// Ist das Element [ref] ausgeblendet? (Kopf/Fuss, Formteil, Tempo oder Zeichen an einem Schlag.)
+  bool isHidden(LayoutRef ref) {
+    final bar = ref.bar;
+    if (bar == null) return hidden.contains(ref.key);
+    if (ref.key == 'tempo') return tempos.any((t) => t.bar == bar && !t.visible);
+    if (ref.beat == null) return bar < masterBars.length && masterBars[bar].hidden.contains(ref.key);
+    final t = ref.track ?? 0;
+    if (t >= tracks.length || bar >= tracks[t].bars.length) return false;
+    final voices = tracks[t].bars[bar].voices;
+    final v = ref.voice ?? 0;
+    if (v >= voices.length || ref.beat! >= voices[v].beats.length) return false;
+    return voices[v].beats[ref.beat!].hidden.contains(ref.key);
+  }
 
   /// Ansichten mit eigenem Layout ('score' = Partitur, 'part0', 'part1' … = Einzelstimme der Spur).
   /// Für alle übrigen gilt das gemeinsame Layout ([nudges], [MasterBar.breakAfter], [MasterBar.nudges]).
@@ -116,6 +137,7 @@ class Score {
     voltiId: voltiId,
     viewNudges: viewNudges,
     ownLayouts: ownLayouts,
+    hidden: hidden,
   );
 }
 
@@ -299,8 +321,12 @@ class MasterBar {
     this.breakAfter = 0,
     this.viewBreaks = const {},
     this.viewNudges = const {},
+    this.hidden = const {},
   }) : endings = endings ?? {},
        directions = directions ?? {};
+
+  /// Ausgeblendet (am Bildschirm grau, beim Drucken nicht zu sehen): 'section'.
+  final Set<String> hidden;
 
   /// Eigenes Layout einer Ansicht (siehe [Score.ownLayouts]): Umbruch nach diesem Takt pro Ansicht
   /// ('score' = Partitur, 'part0', 'part1' … = Einzelstimme der Spur).
@@ -349,6 +375,7 @@ class MasterBar {
     int? breakAfter,
     Map<String, int>? viewBreaks,
     Map<String, Map<String, Nudge>>? viewNudges,
+    Set<String>? hidden,
   }) => MasterBar(
     time: time ?? this.time,
     key: key ?? this.key,
@@ -364,6 +391,7 @@ class MasterBar {
     breakAfter: breakAfter ?? this.breakAfter,
     viewBreaks: viewBreaks ?? this.viewBreaks,
     viewNudges: viewNudges ?? this.viewNudges,
+    hidden: hidden ?? this.hidden,
   );
 }
 
@@ -619,8 +647,14 @@ class Beat {
     this.pedal = 0,
     this.slur = 0,
     this.nudges = const {},
+    this.hidden = const {},
   }) : notes = notes ?? [],
        lyrics = lyrics ?? [];
+
+  /// Ausgeblendet (am Bildschirm grau, beim Drucken nicht zu sehen): 'rest' (die Pause) und die
+  /// Schlüssel von [nudges] ('chord', 'text', 'dynamic', 'lyrics', 'finger', 'pm', 'letring',
+  /// 'slur', 'labels', 'bend', 'hairpin').
+  final Set<String> hidden;
 
   final NoteDuration duration;
   final List<Note> notes;
@@ -703,6 +737,7 @@ class Beat {
     int? pedal,
     int? slur,
     Map<String, Nudge>? nudges,
+    Set<String>? hidden,
   }) => Beat(
     duration: duration ?? this.duration,
     notes: notes ?? [...this.notes],
@@ -725,6 +760,7 @@ class Beat {
     pedal: pedal ?? this.pedal,
     slur: slur ?? this.slur,
     nudges: nudges ?? this.nudges,
+    hidden: hidden ?? this.hidden,
   );
 }
 

@@ -16,7 +16,16 @@ class LayoutControl {
     this.onResetLines,
     this.lineGap,
     this.fillPages,
+    this.onToggleHidden,
+    this.isHidden,
   });
+
+  /// Element aus- bzw. einblenden (am Bildschirm grau, beim Drucken weg) und den Stand abfragen.
+  final void Function(core.LayoutRef ref)? onToggleHidden;
+  final bool Function(core.LayoutRef ref)? isHidden;
+
+  /// Lässt sich das Element ausblenden? (Zeilen nicht.)
+  static bool canHide(core.LayoutRef ref) => ref.key != 'system';
 
   /// Alle Zeilen gewählt (Strg+A): Ziehen an einer Zeile ändert den Abstand zwischen allen Zeilen.
   final allLines = ValueNotifier<bool>(false);
@@ -177,7 +186,13 @@ class LayoutBar extends StatelessWidget {
     this.spaceMm = 1.75,
     this.allLines,
     this.viewName,
+    this.hidden,
+    this.onToggleHidden,
   });
+
+  /// Gewähltes Element ausgeblendet? (null = lässt sich nicht ausblenden.)
+  final bool? hidden;
+  final VoidCallback? onToggleHidden;
 
   /// Gestaltete Ansicht („Partitur“, „Stimme: Gitarre“), null = nur eine Spur.
   final String? viewName;
@@ -283,6 +298,12 @@ class LayoutBar extends StatelessWidget {
                 icon: const Icon(Icons.undo_rounded, size: 16),
                 label: Text(tr('Zurück an den Platz', 'Back to its place')),
               ),
+              if (hidden != null)
+                TextButton.icon(
+                  onPressed: onToggleHidden,
+                  icon: Icon(hidden! ? Icons.visibility_rounded : Icons.visibility_off_outlined, size: 16),
+                  label: Text(hidden! ? tr('Einblenden', 'Show') : tr('Ausblenden (H)', 'Hide (H)')),
+                ),
             ],
             if (h == null && allLines == null) ...[
               TextButton.icon(

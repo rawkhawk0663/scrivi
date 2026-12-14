@@ -37,6 +37,7 @@ class LayoutOptions {
     this.barsPerLine = 0,
     this.barNumbers = 0,
     this.pageNumbers = 0,
+    this.showHidden = false,
   });
 
   /// Seite nach den Einstellungen des Stücks (Papier, Ränder, Notengrösse, Abstände);
@@ -65,8 +66,12 @@ class LayoutOptions {
       barsPerLine: p.barsPerLine,
       barNumbers: p.barNumbers,
       pageNumbers: p.pageNumbers,
+      showHidden: showHidden,
     );
   }
+
+  /// Ausgeblendete Elemente grau zeigen (am Bildschirm); ohne fehlen sie ganz (Drucken, Exportieren).
+  final bool showHidden;
 
   /// Abstand zweier Notenlinien auf dem Papier (mm).
   final double spaceMm;
@@ -1189,7 +1194,19 @@ class Engraver {
   /// Text im Kopf bzw. Fuss der Seite: mit Verschiebung aus dem Stück und Anfasser (Anker [ax], [ay]).
   void _head(PageDisplay page, String key, String label, TextItem t, double ax, double ay) {
     final n = score.headNudge(_view, key);
-    final it = TextItem(t.text, t.x + n.dx, t.y + n.dy, t.role, t.size, align: t.align, bold: t.bold, italic: t.italic);
+    final hidden = score.hidden.contains(key);
+    if (hidden && !options.showHidden) return;
+    final it = TextItem(
+      t.text,
+      t.x + n.dx,
+      t.y + n.dy,
+      t.role,
+      t.size,
+      align: t.align,
+      bold: t.bold,
+      italic: t.italic,
+      ghost: hidden,
+    );
     page.items.add(it);
     page.handles.add(_textHandle(LayoutRef(key), label, it, ax, ay, n));
   }
@@ -1377,6 +1394,9 @@ class Engraver {
     if (!options.showChordDiagrams || !score.chordStyle.diagrams || !_track.staff.isStringed || _track.chords.isEmpty) {
       return y;
     }
+    // Ausgeblendet: beim Drucken ganz weg (ohne Platz), am Bildschirm grau
+    final hidden = score.hidden.contains('diagrams');
+    if (hidden && !options.showHidden) return y;
     // Akkorde in der Reihenfolge ihres ersten Auftretens
     final names = <String>{};
     final list = <(String, ChordDiagram)>[];
@@ -1426,7 +1446,7 @@ class Engraver {
     // Das ganze Feld lässt sich im Layout verschieben (die Noten darunter bleiben, wo sie sind)
     final nd = score.headNudge(_view, 'diagrams');
     for (final it in block.items) {
-      page.items.add(nd.isZero ? it : shift(it, nd.dx, nd.dy));
+      page.items.add(nd.isZero && !hidden ? it : shift(it, nd.dx, nd.dy, ghost: hidden));
     }
     page.handles.add(
       handleFor(
@@ -1633,7 +1653,24 @@ class _SystemBuilder {
     }
   }
 
+  /// Was gerade gezeichnet wird, ist ausgeblendet: am Bildschirm grau, sonst gar nicht; es nimmt
+  /// keinen Platz in der Höhe der Zeile.
+  bool _ghost = false;
+
+  /// [draw] als ausgeblendet zeichnen, wenn [hidden].
+  void _hidden(bool hidden, void Function() draw) {
+    if (!hidden) return draw();
+    final was = _ghost;
+    _ghost = true;
+    draw();
+    _ghost = was;
+  }
+
   void add(DisplayItem it) {
+    if (_ghost) {
+      if (e.options.showHidden) items.add(shift(it, 0, 0, ghost: true));
+      return;
+    }
     items.add(it);
     final (t, b) = _bounds(_nudge.isZero ? it : shift(it, -_nudge.dx, -_nudge.dy));
     top = math.min(top, t);
@@ -1781,34 +1818,7 @@ class _SystemBuilder {
       if (ev.voice != 0) continue;
       final v = ev.value;
       if (ev.isRest) {
-        if (ev.fullBarRest) {
-          final m = s.measures.firstWhere((m) => m.index == ev.bar);
-          final start = m == s.measures.first ? _contentStart : m.x;
-          final mid = (start + m.x + m.w) / 2;
-          glyph('restWhole', mid - Glyphs.get('restWhole').right / 2, lineAbove);
-          continue;
-        }
-        final name = switch (v) {
-          NoteValue.doubleWhole => 'restDoubleWhole',
-          NoteValue.whole => 'restWhole',
-          NoteValue.half => 'restHalf',
-          NoteValue.quarter => 'restQuarter',
-          NoteValue.eighth => 'rest8th',
-          NoteValue.sixteenth => 'rest16th',
-          NoteValue.thirtySecond => 'rest32nd',
-          NoteValue.sixtyFourth => 'rest64th',
-          NoteValue.hundredTwentyEighth => 'rest128th',
-        };
-        final g = Glyphs.get(name);
-        final y = switch (v) {
-          NoteValue.whole || NoteValue.doubleWhole => lineAbove,
-          NoteValue.half => lineBelow,
-          _ => tabMid,
-        };
-        glyph(name, ev.x + ev.headW / 2 - g.right / 2, y);
-        for (var d = 0; d < ev.beat.duration.dots; d++) {
-          glyph('augmentationDot', ev.x + ev.headW / 2 + g.right / 2 + 0.3 + d * 0.5, tabMid - 0.5);
-        }
+        _hidden(ev.beat.hidden.contains('rest'), () => _tabRest(ev, lineAbove, lineBelow, tabMid));
         continue;
       }
       if (v.log2 < 1) {
@@ -1890,6 +1900,39 @@ class _SystemBuilder {
     }
     _tuplets(belowY: yEnd + 0.2);
     return yEnd + 0.5;
+  }
+
+  /// Pause in der Tab-Ansicht (ganze an der Linie über der Mitte, halbe auf der darunter).
+  void _tabRest(_Ev ev, double lineAbove, double lineBelow, double tabMid) {
+    final v = ev.value;
+    if (ev.fullBarRest) {
+      final m = s.measures.firstWhere((m) => m.index == ev.bar);
+      final start = m == s.measures.first ? _contentStart : m.x;
+      final mid = (start + m.x + m.w) / 2;
+      glyph('restWhole', mid - Glyphs.get('restWhole').right / 2, lineAbove);
+      return;
+    }
+    final name = switch (v) {
+      NoteValue.doubleWhole => 'restDoubleWhole',
+      NoteValue.whole => 'restWhole',
+      NoteValue.half => 'restHalf',
+      NoteValue.quarter => 'restQuarter',
+      NoteValue.eighth => 'rest8th',
+      NoteValue.sixteenth => 'rest16th',
+      NoteValue.thirtySecond => 'rest32nd',
+      NoteValue.sixtyFourth => 'rest64th',
+      NoteValue.hundredTwentyEighth => 'rest128th',
+    };
+    final g = Glyphs.get(name);
+    final y = switch (v) {
+      NoteValue.whole || NoteValue.doubleWhole => lineAbove,
+      NoteValue.half => lineBelow,
+      _ => tabMid,
+    };
+    glyph(name, ev.x + ev.headW / 2 - g.right / 2, y);
+    for (var d = 0; d < ev.beat.duration.dots; d++) {
+      glyph('augmentationDot', ev.x + ev.headW / 2 + g.right / 2 + 0.3 + d * 0.5, tabMid - 0.5);
+    }
   }
 
   // ── Notensystem ──
@@ -2197,37 +2240,43 @@ class _SystemBuilder {
   // ── Noten und Pausen ──
 
   void _notes(_Ev ev) {
+    if (ev.isRest) return _hidden(ev.beat.hidden.contains('rest'), () => _rest(ev));
+    _note(ev);
+  }
+
+  void _rest(_Ev ev) {
     final x = ev.x;
-    if (ev.isRest) {
-      if (ev.fullBarRest) {
-        final m = s.measures.firstWhere((m) => m.index == ev.bar);
-        final start = m == s.measures.first ? _contentStart : m.x;
-        final mid = (start + m.x + m.w) / 2;
-        var y = 1.0;
-        if (ev.voiceCount > 1) y += ev.voice.isEven ? -2 : 2;
-        glyph('restWhole', mid - Glyphs.get('restWhole').right / 2, y);
-        return;
-      }
-      final v = ev.value;
-      final name = switch (v) {
-        NoteValue.doubleWhole => 'restDoubleWhole',
-        NoteValue.whole => 'restWhole',
-        NoteValue.half => 'restHalf',
-        NoteValue.quarter => 'restQuarter',
-        NoteValue.eighth => 'rest8th',
-        NoteValue.sixteenth => 'rest16th',
-        NoteValue.thirtySecond => 'rest32nd',
-        NoteValue.sixtyFourth => 'rest64th',
-        NoteValue.hundredTwentyEighth => 'rest128th',
-      };
-      var y = v == NoteValue.whole || v == NoteValue.doubleWhole ? 1.0 : 2.0;
+    if (ev.fullBarRest) {
+      final m = s.measures.firstWhere((m) => m.index == ev.bar);
+      final start = m == s.measures.first ? _contentStart : m.x;
+      final mid = (start + m.x + m.w) / 2;
+      var y = 1.0;
       if (ev.voiceCount > 1) y += ev.voice.isEven ? -2 : 2;
-      glyph(name, x, y);
-      for (var d = 0; d < ev.beat.duration.dots; d++) {
-        glyph('augmentationDot', x + Glyphs.get(name).right + 0.3 + d * 0.5, 1.5);
-      }
+      glyph('restWhole', mid - Glyphs.get('restWhole').right / 2, y);
       return;
     }
+    final v = ev.value;
+    final name = switch (v) {
+      NoteValue.doubleWhole => 'restDoubleWhole',
+      NoteValue.whole => 'restWhole',
+      NoteValue.half => 'restHalf',
+      NoteValue.quarter => 'restQuarter',
+      NoteValue.eighth => 'rest8th',
+      NoteValue.sixteenth => 'rest16th',
+      NoteValue.thirtySecond => 'rest32nd',
+      NoteValue.sixtyFourth => 'rest64th',
+      NoteValue.hundredTwentyEighth => 'rest128th',
+    };
+    var y = v == NoteValue.whole || v == NoteValue.doubleWhole ? 1.0 : 2.0;
+    if (ev.voiceCount > 1) y += ev.voice.isEven ? -2 : 2;
+    glyph(name, x, y);
+    for (var d = 0; d < ev.beat.duration.dots; d++) {
+      glyph('augmentationDot', x + Glyphs.get(name).right + 0.3 + d * 0.5, 1.5);
+    }
+  }
+
+  void _note(_Ev ev) {
+    final x = ev.x;
     _graceNotes(ev);
     // Hilfslinien
     final hw = ev.headW;
@@ -2373,10 +2422,12 @@ class _SystemBuilder {
       final labels = _labels(ev);
       final n = ev.beat.nudges['labels'] ?? Nudge.zero;
       final start = items.length;
+      _ghost = ev.beat.hidden.contains('labels');
       for (final t in labels) {
         text(t, cx, y, TextRole.technique, _techniqueSize, align: TextAlign.center, italic: true);
         y -= 1.3;
       }
+      _ghost = false;
       if (labels.isNotEmpty) _nudged(start, _beatRef(ev, 'labels'), labels.join(' '), n, cx, _lineTop);
     }
     _fingerings(ev, cx, y);
@@ -2386,7 +2437,9 @@ class _SystemBuilder {
   /// der höchste Ton zuoberst. Gibt die neue Oberkante zurück.
   double _fingerings(_Ev ev, double cx, double y) {
     final start = items.length, y0 = y;
+    _ghost = ev.beat.hidden.contains('finger');
     y = _fingeringItems(ev, cx, y);
+    _ghost = false;
     if (items.length == start) return y;
     // Von Hand verschoben: erst nachträglich, damit die Zeile gleich hoch bleibt
     final n = ev.beat.nudges['finger'] ?? Nudge.zero;
@@ -2650,7 +2703,9 @@ class _SystemBuilder {
       if (deficit > 0) h = math.max(h, deficit / (4 * t * (1 - t)) + 0.25);
     }
     final start = items.length;
-    add(arc(x1, y1, x2, y2, up: up, height: math.min(h, 4.0), thickness: 0.2));
+    _hidden(a.beat.hidden.contains('slur'), () {
+      add(arc(x1, y1, x2, y2, up: up, height: math.min(h, 4.0), thickness: 0.2));
+    });
     // Verschiebbar am Anfang des Bogens (nur in der Zeile, in der er beginnt)
     if (aIn) {
       final n = a.beat.nudges['slur'] ?? Nudge.zero;
@@ -2802,6 +2857,8 @@ class _SystemBuilder {
         final x0 = base + n.dx, cy = y + n.dy;
         var right = x0, hTop = double.infinity, hBottom = -double.infinity;
         _nudge = n;
+        final hiddenChord = ev.beat.hidden.contains('chord');
+        _ghost = hiddenChord;
         if (showText || diagram == null) {
           final d = drawChord(parts, x0, cy, e._chordSz, e.measurer);
           for (final it in d.items) {
@@ -2810,7 +2867,7 @@ class _SystemBuilder {
           right = x0 + d.width;
           hTop = d.top;
           hBottom = cy + e._chordSz * 0.25;
-          newTop = math.min(newTop, d.top - n.dy);
+          if (!hiddenChord) newTop = math.min(newTop, d.top - n.dy);
         }
         if (diagram != null) {
           final tmp = PageDisplay(0, 0);
@@ -2824,7 +2881,9 @@ class _SystemBuilder {
           hTop = math.min(hTop, top);
           hBottom = math.max(hBottom, top + Engraver._inlineH);
         }
+        _ghost = false;
         _nudge = Nudge.zero;
+        if (hiddenChord && !e.options.showHidden) continue;
         lastEnd = base + (right - x0);
         handles.add(
           Engraver.handleFor(
@@ -2866,8 +2925,10 @@ class _SystemBuilder {
         final ry = y - row * e._textSz * 1.25;
         final it = TextItem(ev.beat.text!, ev.x + n.dx, ry + n.dy, TextRole.text, e._textSz, italic: true);
         _nudge = n;
-        add(it);
+        final hiddenText = ev.beat.hidden.contains('text');
+        _hidden(hiddenText, () => add(it));
         _nudge = Nudge.zero;
+        if (hiddenText && !e.options.showHidden) continue;
         handles.add(e._textHandle(_beatRef(ev, 'text'), _de ? 'Text' : 'Text', it, ev.x, _lineTop, n));
       }
       for (final m in swings) {
@@ -2881,7 +2942,9 @@ class _SystemBuilder {
     }
     // Formteile und Tempo
     final sections = s.measures.where((m) => m.mb.section != null && m.mb.section!.label.isNotEmpty).toList();
-    final tempos = e.score.tempos.where((t) => t.visible && t.bar >= firstBar && t.bar <= lastBar).toList();
+    final tempos = e.score.tempos
+        .where((t) => (t.visible || e.options.showHidden) && t.bar >= firstBar && t.bar <= lastBar)
+        .toList();
     if (e._topStaff && (sections.isNotEmpty || tempos.isNotEmpty)) {
       final y = rowTop - 0.9;
       final ty = y;
@@ -2893,9 +2956,13 @@ class _SystemBuilder {
         final n = e.score.barNudge(e._view, m.index, 'section');
         final x = ax + n.dx, sy = y + n.dy;
         _nudge = n;
-        add(RectItem(x - 0.4, sy - _sectionSize * 0.95, w + 0.8, _sectionSize * 1.35, fill: false, thickness: 0.14));
-        text(label, x, sy, TextRole.section, _sectionSize, bold: true);
+        final hiddenSection = m.mb.hidden.contains('section');
+        _hidden(hiddenSection, () {
+          add(RectItem(x - 0.4, sy - _sectionSize * 0.95, w + 0.8, _sectionSize * 1.35, fill: false, thickness: 0.14));
+          text(label, x, sy, TextRole.section, _sectionSize, bold: true);
+        });
         _nudge = Nudge.zero;
+        if (hiddenSection && !e.options.showHidden) continue;
         handles.add(
           Engraver.handleFor(
             LayoutRef('section', bar: m.index),
@@ -2920,6 +2987,7 @@ class _SystemBuilder {
         x += n.dx;
         final y = ty + n.dy;
         _nudge = n;
+        _ghost = !t.visible;
         final name = switch (t.unit) {
           NoteValue.half => 'metNoteHalfUp',
           NoteValue.eighth => 'metNote8thUp',
@@ -2936,6 +3004,7 @@ class _SystemBuilder {
         }
         final bpm = t.bpm == t.bpm.roundToDouble() ? t.bpm.round().toString() : t.bpm.toStringAsFixed(1);
         text(' = $bpm', tx, y, TextRole.tempo, 1.3);
+        _ghost = false;
         _nudge = Nudge.zero;
         handles.add(
           Engraver.handleFor(
@@ -3108,7 +3177,7 @@ class _SystemBuilder {
         final n = ev.beat.nudges['dynamic'] ?? Nudge.zero;
         final gx = ev.x + n.dx, gy = y + 0.4 + n.dy;
         _nudge = n;
-        glyph(name, gx, gy);
+        _hidden(ev.beat.hidden.contains('dynamic'), () => glyph(name, gx, gy));
         _nudge = Nudge.zero;
         final g = Glyphs.get(name);
         handles.add(
@@ -3145,6 +3214,7 @@ class _SystemBuilder {
         final openStart = startEv.nextInVoice != null && k == 0 && _prevHairpin(startEv) == hp;
         final openEnd = j == voice0.length - 1 && endEv.nextInVoice?.beat.hairpin == hp;
         final hpStart = items.length;
+        _ghost = startEv.beat.hidden.contains('hairpin');
         for (final l in hairpin(
           x1,
           x2,
@@ -3155,6 +3225,7 @@ class _SystemBuilder {
         )) {
           add(l);
         }
+        _ghost = false;
         final hn = startEv.beat.nudges['hairpin'] ?? Nudge.zero;
         _nudged(
           hpStart,
@@ -3192,6 +3263,7 @@ class _SystemBuilder {
         var w = 0.0;
         var last = -1;
         _nudge = n;
+        _ghost = ev.beat.hidden.contains('lyrics');
         for (var l = 0; l < lines && l < ev.beat.lyrics.length; l++) {
           final t = ev.beat.lyrics[l];
           if (t.isEmpty) continue;
@@ -3200,6 +3272,7 @@ class _SystemBuilder {
           w = math.max(w, tw(t, TextRole.lyrics, e._lyricsSz));
           last = l;
         }
+        _ghost = false;
         _nudge = Nudge.zero;
         if (last < 0) continue;
         final top = rowBottom + 0.6 + e._lyricsSz * 0.2 + n.dy;
@@ -3293,7 +3366,9 @@ class _SystemBuilder {
         if (labels.isNotEmpty) {
           final n = ev.beat.nudges['labels'] ?? Nudge.zero;
           final start = items.length;
-          text(labels.join(' '), cx, ly, TextRole.technique, _techniqueSize, align: TextAlign.center, italic: true);
+          _hidden(ev.beat.hidden.contains('labels'), () {
+            text(labels.join(' '), cx, ly, TextRole.technique, _techniqueSize, align: TextAlign.center, italic: true);
+          });
           _nudged(start, _beatRef(ev, 'labels'), labels.join(' '), n, cx, _tabTop);
         }
         // Ein-/Ausblenden nur hier, wenn keine Notenzeile da ist (sonst steht es über den Noten)
@@ -3417,12 +3492,14 @@ class _SystemBuilder {
       final ly = (twoRows && label != 'P.M.' ? y - 1.4 : y) + n.dy;
       final a = x1 + n.dx, b = x2 + n.dx;
       _nudge = n;
+      _ghost = ev.beat.hidden.contains(key);
       text(label, a, ly, TextRole.technique, _techniqueSize, italic: true);
       final lw = tw(label, TextRole.technique, _techniqueSize, italic: true);
       if (b > a + lw + 0.6) {
         line(a + lw + 0.3, ly - 0.35, b, ly - 0.35, 0.12, dash: (0.4, 0.3));
         line(b, ly - 0.35, b, ly + 0.3, 0.12);
       }
+      _ghost = false;
       _nudge = Nudge.zero;
       handles.add(
         Engraver.handleFor(
@@ -3488,7 +3565,7 @@ class _SystemBuilder {
         final b = n.bend;
         if (b != null && b.maxSemitones > 0) {
           final bendStart = items.length;
-          _bendCurve(b, cx, w, ly, _tabTop - 1.6);
+          _hidden(ev.beat.hidden.contains('bend'), () => _bendCurve(b, cx, w, ly, _tabTop - 1.6));
           // Alle Bendings eines Schlags zusammen verschiebbar
           final bn = ev.beat.nudges['bend'] ?? Nudge.zero;
           _nudged(bendStart, _beatRef(ev, 'bend'), _bendLabel(b.maxSemitones), bn, cx, ly);

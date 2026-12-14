@@ -33,12 +33,15 @@ String textFontFor(TextRole role, Map<String, String> fonts) {
 }
 
 sealed class DisplayItem {
-  const DisplayItem();
+  const DisplayItem({this.ghost = false});
+
+  /// Ausgeblendet: am Bildschirm grau gezeigt, beim Drucken und Exportieren gar nicht.
+  final bool ghost;
 }
 
 /// Notenzeichen aus Bravura, Ursprung auf (x, y), Grösse [scale] (1 = normal).
 class GlyphItem extends DisplayItem {
-  const GlyphItem(this.name, this.x, this.y, {this.scale = 1});
+  const GlyphItem(this.name, this.x, this.y, {this.scale = 1, super.ghost});
   final String name;
   final double x;
   final double y;
@@ -46,7 +49,7 @@ class GlyphItem extends DisplayItem {
 }
 
 class LineItem extends DisplayItem {
-  const LineItem(this.x1, this.y1, this.x2, this.y2, this.thickness, {this.dash, this.roundCap = false});
+  const LineItem(this.x1, this.y1, this.x2, this.y2, this.thickness, {this.dash, this.roundCap = false, super.ghost});
   final double x1, y1, x2, y2;
   final double thickness;
 
@@ -64,6 +67,7 @@ class RectItem extends DisplayItem {
     this.fill = true,
     this.thickness = 0.13,
     this.background = false,
+    super.ghost,
   });
   final double x, y, width, height;
   final bool fill;
@@ -75,7 +79,7 @@ class RectItem extends DisplayItem {
 
 /// Gefüllte Fläche (Balken, Bögen, Gabeln): 0 moveTo, 1 lineTo, 3 cubicTo, 4 close.
 class PathItem extends DisplayItem {
-  const PathItem(this.commands, {this.fill = true, this.thickness = 0.13});
+  const PathItem(this.commands, {this.fill = true, this.thickness = 0.13, super.ghost});
   final List<double> commands;
   final bool fill;
   final double thickness;
@@ -92,6 +96,7 @@ class TextItem extends DisplayItem {
     this.align = TextAlign.left,
     this.bold = false,
     this.italic = false,
+    super.ghost,
   });
   final String text;
   final double x;
