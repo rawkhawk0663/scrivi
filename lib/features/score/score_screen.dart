@@ -34,6 +34,7 @@ import '../../core/files/volti_link.dart';
 import '../../widgets/visuals.dart';
 import '../settings/settings_screen.dart';
 
+import 'chord_diagram_dialog.dart';
 import 'chord_style_dialog.dart';
 import 'page_setup_dialog.dart';
 import 'cursor_strip.dart';
@@ -1231,6 +1232,22 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     );
   }
 
+  /// Griffbild von Hand ändern (Doppelklick auf ein Griffbild).
+  Future<void> _editDiagram(int track, String name) async {
+    final e = _editor;
+    if (e == null || track >= e.score.tracks.length) return;
+    final t = e.score.tracks[track];
+    if (!t.staff.isStringed) return;
+    final r = await askChordDiagram(
+      context,
+      name: name,
+      start: e.diagramOf(track, name),
+      tuning: [for (final m in t.staff.tuning) m + t.staff.capo],
+    );
+    if (r == null || !mounted) return;
+    apply((e) => e.setChordDiagram(track, name, r.diagram));
+  }
+
   @override
   Future<void> editChordStyle() async {
     final r = await askChordStyle(
@@ -1870,6 +1887,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
                   onDeselect: _layoutMode ? null : _deselect,
                   onEditTap: _layoutMode ? null : _onEditTap,
                   onEditInfo: _layoutMode || _editor == null ? null : editTitle,
+                  onDiagram: _editor == null ? null : _editDiagram,
                   onEditKey: _onEditKey,
                   onPen: _layoutMode ? null : _onPen,
                   penWrites: _penNotes && !_layoutMode,
@@ -2287,6 +2305,7 @@ class _PagesViewer extends StatefulWidget {
     this.onDeselect,
     this.onEditTap,
     this.onEditInfo,
+    this.onDiagram,
     this.onEditKey,
     this.onPen,
     this.penWrites = false,
@@ -2329,6 +2348,9 @@ class _PagesViewer extends StatefulWidget {
 
   /// Titel, Interpret, Copyright … auf dem Blatt angetippt: Angaben zum Stück ändern.
   final VoidCallback? onEditInfo;
+
+  /// Doppelklick auf ein Griffbild: Spur und Akkordname.
+  final void Function(int track, String name)? onDiagram;
   final bool Function(KeyEvent)? onEditKey;
 
   /// Strich mit dem Stift (Radierer = Durchkritzeln); [to] beim Bereich.
@@ -2503,7 +2525,7 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
     final (i, p) = at;
     core.LayoutHandle? best;
     for (final h in widget.pages[i].handles) {
-      if (!h.contains(p.dx, p.dy)) continue;
+      if (h.hotspot || !h.contains(p.dx, p.dy)) continue;
       if (h.ref == layout.selected.value) {
         best = h;
         break;
@@ -2649,7 +2671,35 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
     return false;
   }
 
+  // Doppelklick (Maus, Stift, Finger)
+  DateTime _lastDown = DateTime(0);
+  Offset _lastDownAt = Offset.zero;
+
+  /// Zweiter Klick kurz nach dem ersten an derselben Stelle: auf einem Griffbild öffnet er den Editor.
+  bool _doubleClick(PointerDownEvent e) {
+    final now = DateTime.now();
+    final twice =
+        now.difference(_lastDown) < const Duration(milliseconds: 450) && (e.localPosition - _lastDownAt).distance < 14;
+    _lastDown = twice ? DateTime(0) : now;
+    _lastDownAt = e.localPosition;
+    if (!twice || widget.onDiagram == null || e.buttons & kSecondaryMouseButton != 0) return false;
+    final at = _pagePoint(e.localPosition);
+    if (at == null) return false;
+    final (i, p) = at;
+    for (final h in widget.pages[i].handles) {
+      if (h.hotspot && h.contains(p.dx, p.dy, slop: 0.3)) {
+        final cb = widget.onDiagram!;
+        final track = h.ref.track ?? 0, name = h.label;
+        // Erst nach dem Klick öffnen (sonst landet das Loslassen im Fenster)
+        WidgetsBinding.instance.addPostFrameCallback((_) => cb(track, name));
+        return true;
+      }
+    }
+    return false;
+  }
+
   void _onPointerDown(PointerDownEvent e) {
+    if (_doubleClick(e)) return;
     if (widget.layout != null) {
       _layoutDown(e);
       return;

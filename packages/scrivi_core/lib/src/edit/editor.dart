@@ -1353,6 +1353,32 @@ class ScoreEditor {
     _done();
   }
 
+  /// Griffbild, wie es der Notensatz für den Akkord [name] der Spur [track] zeigt (von Hand bearbeitet,
+  /// aus der Datei oder aus der eingebauten Sammlung); null = keines.
+  ChordDiagram? diagramOf(int track, String name) {
+    final t = _score.tracks[track];
+    final def = t.chords.values.where((c) => c.name == name).firstOrNull;
+    final d = def?.diagram;
+    if (d != null && d.stringCount == t.staff.stringCount && d.visible && (d.played >= 3 || d.edited)) return d;
+    if (t.staff.capo != 0) return null;
+    return ChordLibrary.lookup(name, t.staff.tuning);
+  }
+
+  /// Griffbild für alle Akkorde [name] der Spur [track] setzen (null = wieder wie gerechnet).
+  void setChordDiagram(int track, String name, ChordDiagram? diagram) {
+    final chords = _score.tracks[track].chords;
+    final ids = [
+      for (final e in chords.entries)
+        if (e.value.name == name) e.key,
+    ];
+    if (ids.isEmpty) return;
+    _begin();
+    for (final id in ids) {
+      chords[id] = ChordDef(name: name, diagram: diagram);
+    }
+    _done();
+  }
+
   String chordAtCursor() {
     final id = currentBeat?.chordId;
     return id == null ? '' : (_track.chords[id]?.name ?? '');

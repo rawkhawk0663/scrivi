@@ -1385,7 +1385,7 @@ class Engraver {
     final d = def.diagram;
     if (d != null && d.stringCount == staff.stringCount) {
       if (!d.visible) return null;
-      if (d.played >= 3) return d;
+      if (d.played >= 3 || d.edited) return d;
     }
     // Die Sammlung gilt für Griffe ohne Kapo.
     if (staff.capo != 0) return null;
@@ -1401,7 +1401,7 @@ class Engraver {
     if (hidden && !options.showHidden) return y;
     // Akkorde in der Reihenfolge ihres ersten Auftretens
     final names = <String>{};
-    final list = <(String, ChordDiagram)>[];
+    final list = <(String, ChordDiagram, String)>[];
     for (final bar in _track.bars) {
       for (final v in bar.voices) {
         for (final b in v.beats) {
@@ -1411,7 +1411,7 @@ class Engraver {
           if (def == null || def.name.trim().isEmpty || names.contains(def.name)) continue;
           names.add(def.name);
           final d = _diagramFor(def);
-          if (d != null) list.add((_chordName(id), d));
+          if (d != null) list.add((_chordName(id), d, def.name));
         }
       }
     }
@@ -1426,7 +1426,7 @@ class Engraver {
     const frets = 5;
     final gridW = (n - 1) * ss;
     var cw = gridW + 2.6 * k;
-    for (final (name, _) in list) {
+    for (final (name, _, _) in list) {
       cw = math.max(cw, measurer.width(name, TextRole.chord, nameSize, bold: true) + 0.6);
     }
     final perRow = math.max(1, ((options.contentWidth + gap) / (cw + gap)).floor());
@@ -1434,6 +1434,7 @@ class Engraver {
     y += 0.8;
     final y0 = y;
     final block = PageDisplay(0, 0);
+    final spots = <(String, double, double, double, double)>[];
     var left = double.infinity, right = -double.infinity;
     for (var r = 0; r * perRow < list.length; r++) {
       final row = list.skip(r * perRow).take(perRow).toList();
@@ -1441,8 +1442,9 @@ class Engraver {
       var x = options.marginLeft + (options.contentWidth - total) / 2;
       left = math.min(left, x);
       right = math.max(right, x + total);
-      for (final (name, d) in row) {
+      for (final (name, d, raw) in row) {
         _diagram(block, name, d, x + (cw - gridW) / 2, y, nameSize, ss, fs, frets, k: k);
+        spots.add((raw, x, y, x + cw, y + rowH - 1.0 * k));
         x += cw + gap;
       }
       y += rowH;
@@ -1466,6 +1468,12 @@ class Engraver {
         refX: (left + right) / 2 + nd.dx,
       ),
     );
+    // Doppelklick auf ein Griffbild: bearbeiten
+    for (final (name, l, t, r, b) in spots) {
+      page.handles.add(
+        handleFor(LayoutRef('diagram', track: trackIndex), name, l + nd.dx, t + nd.dy, r + nd.dx, b + nd.dy, l, t, nd),
+      );
+    }
     return y + 0.4;
   }
 
@@ -1495,7 +1503,7 @@ class Engraver {
     final pressed = d.frets.where((f) => f > 0);
     final maxF = pressed.isEmpty ? 0 : pressed.reduce(math.max);
     final minF = pressed.isEmpty ? 1 : pressed.reduce(math.min);
-    final start = maxF <= frets ? 1 : minF;
+    final start = d.edited && d.baseFret >= 1 ? d.baseFret : (maxF <= frets ? 1 : minF);
     // Gitter
     for (var i = 0; i < n; i++) {
       items.add(LineItem(gx + i * ss, gy, gx + i * ss, gy + frets * fs, lw));
@@ -2890,6 +2898,21 @@ class _SystemBuilder {
             add(it);
           }
           right = math.max(right, gx + (diagram.stringCount - 1) * e._inlineSs);
+          if (!hiddenChord || e.options.showHidden) {
+            handles.add(
+              Engraver.handleFor(
+                LayoutRef('diagram', track: e.trackIndex),
+                def!.name,
+                gx - 0.4,
+                top,
+                gx + (diagram.stringCount - 1) * e._inlineSs + 0.4,
+                top + e._inlineH,
+                gx,
+                top,
+                Nudge.zero,
+              ),
+            );
+          }
           hTop = math.min(hTop, top);
           hBottom = math.max(hBottom, top + e._inlineH);
         }

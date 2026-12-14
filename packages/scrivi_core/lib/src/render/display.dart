@@ -182,6 +182,10 @@ class LayoutHandle {
   /// Aktuelle Verschiebung.
   final double dx, dy;
 
+  /// Nur Trefferfläche für den Doppelklick (ein Griffbild, [label] = Akkordname, [LayoutRef.track] = Spur):
+  /// im Layout weder gezeigt noch verschiebbar.
+  bool get hotspot => ref.key == 'diagram';
+
   LayoutHandle shifted(double ox, double oy) => LayoutHandle(
     ref: ref,
     label: label,

@@ -523,4 +523,5 @@ lokal zum Prüfen.
 ### Nachtrag 14.12.2026: Ausblenden
 - ✅ Elemente ausblenden (Pausen, Tempo, Akkorde, Texte, Kopf, Griffbilder …): am Bildschirm grau, beim Drucken und Exportieren weg.
 - ✅ Tastenkürzel: Belegungen Scrivi, Sibelius, Guitar Pro 7; eigene Tasten; Export und Import.
+- ✅ Griffbilder von Hand ändern: Doppelklick auf ein Griffbild (oben oder über den Noten), Punkte, ○ und × antippen, oberster Bund, Barré; gilt für alle gleichnamigen Akkorde der Spur.
 - ✅ Eigene Grössen für Untertitel, Interpret, Griffbilder oben und Griffbilder über den Noten; Ziehen im Layout mit Vorschau (Zeilen und Elemente gehen gleich mit, ein Rückgängig-Schritt); Rückgängig auch im Layout-Modus.

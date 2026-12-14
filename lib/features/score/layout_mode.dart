@@ -85,7 +85,7 @@ class LayoutPainter extends CustomPainter {
       ..strokeWidth = 1;
     final sel = control.selected.value;
     final all = control.allLines.value;
-    for (final h in page.handles) {
+    for (final h in page.handles.where((h) => !h.hotspot)) {
       if (h.ref == sel) continue;
       final r = Rect.fromLTRB(h.left * k - 2, h.top * k - 2, h.right * k + 2, h.bottom * k + 2);
       if (all && h.ref.key == 'system') {

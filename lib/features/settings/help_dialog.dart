@@ -98,6 +98,10 @@ List<_HelpPage> get _pages => [
       '“Page setup” (“File” menu): paper, margins, note size, fonts and sizes (also subtitle, artist, chord diagrams) and classic or jazz music symbols – straight on the sheet.',
     ),
     tr(
+      'Doppelklick auf ein Griffbild: Punkte, ○ und × antippen, Bund und Barré wählen.',
+      'Double-click a chord diagram: tap dots, ○ and ×, choose the fret and barre.',
+    ),
+    tr(
       'Das Menü „Ansicht“ zeigt Seiten, Partitur oder eine endlose Zeile, Noten und/oder Tab und blendet Bereiche ein und aus.',
       'The “View” menu shows pages, full score or one endless line, notation and/or tab, and shows or hides areas.',
     ),

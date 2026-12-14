@@ -510,8 +510,13 @@ class ChordDiagram {
     this.fretCount = 5,
     this.barres = const [],
     this.visible = true,
+    this.edited = false,
   });
   final int stringCount;
+
+  /// Von Hand bearbeitet: gilt immer so (auch mit weniger als drei Saiten), [baseFret] ist der
+  /// oberste gezeigte Bund (1 = am Sattel).
+  final bool edited;
 
   /// Erster gezeigter Bund (0 = Sattel). Die Bünde in [frets] sind immer absolut.
   final int baseFret;

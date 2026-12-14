@@ -198,6 +198,7 @@ class ScriviFormat {
                 for (final b in d.barres) [b.fret, b.from, b.to],
               ],
               'hidden': !d.visible,
+              'edited': d.edited,
             }),
     });
   }
@@ -421,6 +422,7 @@ class ScriviFormat {
             if (b is List && b.length == 3) ChordBarre(fret: _int(b[0]), from: _int(b[1]), to: _int(b[2])),
         ],
         visible: !_bool(d['hidden']),
+        edited: _bool(d['edited']),
       );
     }
     return ChordDef(name: _str(c['name']), diagram: diagram);

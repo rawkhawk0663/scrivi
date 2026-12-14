@@ -332,6 +332,36 @@ void main() {
     expect(back.scaleOf('lyrics'), 1.0);
   });
 
+  test('Griffbilder von Hand ändern: Punkte, ×, ○ und Bund bleiben gespeichert', () {
+    final e = ScoreEditor(ScoreEditor.newScore(title: 'Griffe', bars: 2));
+    e.setChordLine('C | G');
+    e.setChordStyle(e.score.chordStyle.copyWith(show: 2));
+    PageDisplay page() => Engraver(e.score).layout().pages.first;
+    // Doppelklick-Stellen: oben in der Übersicht und über den Noten
+    final spots = page().handles.where((h) => h.hotspot).toList();
+    expect(spots.where((h) => h.label == 'C'), hasLength(2));
+    expect(e.diagramOf(0, 'C')!.frets, [-1, 3, 2, 0, 1, 0]);
+
+    const mine = ChordDiagram(stringCount: 6, baseFret: 1, frets: [-1, 3, 2, 0, 1, 3], edited: true);
+    e.setChordDiagram(0, 'C', mine);
+    expect(e.diagramOf(0, 'C')!.frets, mine.frets);
+    // Auch mit nur zwei Saiten bleibt ein bearbeitetes Griffbild stehen
+    const two = ChordDiagram(stringCount: 6, baseFret: 5, frets: [-1, -1, -1, -1, 5, 7], edited: true);
+    e.setChordDiagram(0, 'G', two);
+    expect(e.diagramOf(0, 'G')!.frets, two.frets);
+    expect(page().items.whereType<TextItem>().any((t) => t.text == '5fr'), isTrue);
+
+    final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
+    final c = back.tracks.first.chords.values.firstWhere((d) => d.name == 'C').diagram!;
+    expect(c.edited, isTrue);
+    expect(c.frets, mine.frets);
+    // Wie vorgegeben: wieder aus der Sammlung; Rückgängig holt die Änderung zurück
+    e.setChordDiagram(0, 'C', null);
+    expect(e.diagramOf(0, 'C')!.frets, [-1, 3, 2, 0, 1, 0]);
+    e.undo();
+    expect(e.diagramOf(0, 'C')!.frets, mine.frets);
+  });
+
   test('Grössen: Untertitel, Interpret und Griffbilder einzeln', () {
     final e = ScoreEditor(ScoreEditor.newScore(title: 'Gross', bars: 2));
     e.setScoreInfo(e.score.info.copyWith(subtitle: 'Unter', artist: 'Band'));
