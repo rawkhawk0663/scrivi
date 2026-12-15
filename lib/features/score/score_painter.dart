@@ -16,15 +16,19 @@ String fontFamilyOf(String font) => switch (font) {
 };
 
 /// Schrift und Schnitt pro Textrolle; [font] = gewählte Schrift (null: Grundschrift der Rolle).
-TextStyle _styleFor(core.TextRole role, double size, {bool bold = false, bool italic = false, String? font}) {
+TextStyle _styleFor(
+  core.TextRole role,
+  double size, {
+  bool bold = false,
+  bool italic = false,
+  bool underline = false,
+  String? font,
+}) {
   final f = font ?? core.textFontFor(role, const {});
-  var weight = switch (role) {
-    core.TextRole.title => FontWeight.w700,
-    core.TextRole.chord || core.TextRole.section => FontWeight.w600,
-    core.TextRole.tab => FontWeight.w500,
-    _ => FontWeight.w400,
-  };
-  if (bold && weight.value < 600) weight = FontWeight.w600;
+  // Fett nach der Angabe des Notensatzes (Seite einrichten → Texte), der Titel etwas kräftiger
+  var weight = bold
+      ? (role == core.TextRole.title ? FontWeight.w700 : FontWeight.w600)
+      : (role == core.TextRole.tab ? FontWeight.w500 : FontWeight.w400);
   // Sora gibt es nur fett; die übrigen Texte bleiben in den vorhandenen Schnitten.
   if (f == 'sora' && weight.value < 600) weight = FontWeight.w600;
   return TextStyle(
@@ -32,6 +36,9 @@ TextStyle _styleFor(core.TextRole role, double size, {bool bold = false, bool it
     fontSize: size * _textScale,
     fontWeight: weight,
     fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+    decoration: underline ? TextDecoration.underline : null,
+    decorationThickness: 1.2,
+    decorationColor: const Color(0xFF000000),
     color: const Color(0xFF000000),
     height: 1.0,
   );
@@ -183,7 +190,14 @@ class PagePictures {
           final tp = TextPainter(
             text: TextSpan(
               text: t.text,
-              style: _styleFor(t.role, t.size, bold: t.bold, italic: t.italic, font: page.fontFor(t.role)),
+              style: _styleFor(
+                t.role,
+                t.size,
+                bold: t.bold,
+                italic: t.italic,
+                underline: t.underline,
+                font: page.fontFor(t.role),
+              ),
             ),
             textDirection: TextDirection.ltr,
           )..layout();

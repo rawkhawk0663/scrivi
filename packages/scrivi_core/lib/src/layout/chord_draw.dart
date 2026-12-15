@@ -20,9 +20,38 @@ const _symbols = {
 const chordRaisedScale = 0.7;
 const _stackScale = 0.6;
 
-/// Ein Akkordsymbol als Zeichen: ab [x], Grundlinie [y], Grösse [size] (sp).
+// Schnitt der Buchstaben, solange [drawChord] zeichnet.
+var _bold = true, _italic = false;
+
+/// Ein Akkordsymbol als Zeichen: ab [x], Grundlinie [y], Grösse [size] (sp); [bold], [italic] und
+/// [underline] nach „Texte“ (Seite einrichten) bzw. dem einzelnen Akkord.
 /// Liefert die Zeichen, die Breite und die Oberkante.
 ({List<DisplayItem> items, double width, double top}) drawChord(
+  List<ChordPart> parts,
+  double x,
+  double y,
+  double size,
+  TextMeasurer measurer, {
+  bool bold = true,
+  bool italic = false,
+  bool underline = false,
+}) {
+  final (b0, i0) = (_bold, _italic);
+  _bold = bold;
+  _italic = italic;
+  try {
+    final r = _drawChord(parts, x, y, size, measurer);
+    if (underline && r.width > 0) {
+      r.items.add(LineItem(x, y + size * 0.16, x + r.width, y + size * 0.16, size * 0.07));
+    }
+    return r;
+  } finally {
+    _bold = b0;
+    _italic = i0;
+  }
+}
+
+({List<DisplayItem> items, double width, double top}) _drawChord(
   List<ChordPart> parts,
   double x,
   double y,
@@ -55,8 +84,8 @@ double _run(List<DisplayItem> items, String text, double x, double y, double siz
   void flush() {
     if (buf.isEmpty) return;
     final t = buf.toString();
-    items.add(TextItem(t, cx, y, TextRole.chord, size, bold: true));
-    cx += measurer.width(t, TextRole.chord, size, bold: true);
+    items.add(TextItem(t, cx, y, TextRole.chord, size, bold: _bold, italic: _italic));
+    cx += measurer.width(t, TextRole.chord, size, bold: _bold, italic: _italic);
     buf.clear();
   }
 

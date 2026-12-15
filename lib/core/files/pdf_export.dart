@@ -67,7 +67,8 @@ class PdfExport {
               g.strokePath();
             }
           case core.TextItem t:
-            final f = await font(_fontFor(t.role, t.bold, t.italic, page.fontFor(t.role)));
+            final file = _fontFor(t.role, t.bold, t.italic, page.fontFor(t.role));
+            final f = await font(file);
             final text = _printable(t.text, f);
             if (text.isEmpty) continue;
             final size = t.size * k;
@@ -77,7 +78,28 @@ class PdfExport {
               core.TextAlign.center => -w / 2,
               core.TextAlign.right => -w,
             };
-            g.drawString(f, size, text, X(t.x) + dx, Y(t.y));
+            final x0 = X(t.x) + dx, y0 = Y(t.y);
+            if (t.italic && !file.contains('Italic')) {
+              // Schrift ohne kursiven Schnitt: schräg stellen
+              g.saveContext();
+              g.setTransform(
+                Matrix4.identity()
+                  ..setEntry(0, 3, x0)
+                  ..setEntry(1, 3, y0)
+                  ..setEntry(0, 1, 0.2),
+              );
+              g.drawString(f, size, text, 0, 0);
+              g.restoreContext();
+            } else {
+              g.drawString(f, size, text, x0, y0);
+            }
+            if (t.underline) {
+              g.setLineWidth(size * 0.06);
+              g.setLineCap(PdfLineCap.butt);
+              g.moveTo(x0, y0 - size * 0.14);
+              g.lineTo(x0 + w, y0 - size * 0.14);
+              g.strokePath();
+            }
         }
       }
     }
@@ -112,9 +134,9 @@ class PdfExport {
 
   /// Schrift wie in der App (siehe score_painter): gewählte Schrift [font], Schnitt nach Rolle.
   static String _fontFor(core.TextRole role, bool bold, bool italic, String font) {
-    final heavy = bold || role == core.TextRole.title || role == core.TextRole.section || role == core.TextRole.chord;
+    final heavy = bold;
     return switch (font) {
-      'sora' => role == core.TextRole.title ? 'Sora-Bold.ttf' : 'Sora-SemiBold.ttf',
+      'sora' => bold && (role == core.TextRole.title) ? 'Sora-Bold.ttf' : 'Sora-SemiBold.ttf',
       'garamond' => heavy ? 'EBGaramond-SemiBold.ttf' : (italic ? 'EBGaramond-Italic.ttf' : 'EBGaramond-Regular.ttf'),
       'kalam' => heavy ? 'Kalam-Bold.ttf' : 'Kalam-Regular.ttf',
       _ =>

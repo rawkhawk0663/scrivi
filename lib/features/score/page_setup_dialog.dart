@@ -13,6 +13,7 @@ Future<void> showPageSetup(
   void Function(core.PageSetup setup, bool first) onChanged, {
   core.PageSetup? template,
   Future<void> Function(core.PageSetup setup)? onSaveTemplate,
+  VoidCallback? onTexts,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -23,14 +24,29 @@ Future<void> showPageSetup(
       alignment: Alignment.centerRight,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(0, 64, 12, 12),
-        child: _PageSetupPanel(start: start, onChanged: onChanged, template: template, onSaveTemplate: onSaveTemplate),
+        child: _PageSetupPanel(
+          start: start,
+          onChanged: onChanged,
+          template: template,
+          onSaveTemplate: onSaveTemplate,
+          onTexts: onTexts,
+        ),
       ),
     ),
   );
 }
 
 class _PageSetupPanel extends StatefulWidget {
-  const _PageSetupPanel({required this.start, required this.onChanged, this.template, this.onSaveTemplate});
+  const _PageSetupPanel({
+    required this.start,
+    required this.onChanged,
+    this.template,
+    this.onSaveTemplate,
+    this.onTexts,
+  });
+
+  /// Seite „Texte“ öffnen (Grösse in Punkt, fett, kursiv, unterstrichen).
+  final VoidCallback? onTexts;
   final core.PageSetup start;
   final void Function(core.PageSetup setup, bool first) onChanged;
 
@@ -71,7 +87,7 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
     _changed = true;
   }
 
-  /// Schrift und Grösse einer Gruppe (Titel, Akkorde, Liedtext, übrige Texte).
+  /// Schrift einer Gruppe (Titel, Akkorde, Liedtext, übrige Texte); die Grössen stehen unter „Texte“.
   Widget _fontRow(String g, ScriviColors c) {
     final font = s.fontOf(g);
     return Padding(
@@ -107,7 +123,6 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
               },
             ),
           ),
-          ..._sizeButtons(g),
         ],
       ),
     );
@@ -388,8 +403,22 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
                       ),
                     ),
                     for (final g in core.PageSetup.fontGroups) _fontRow(g, c),
-                    label(tr('Grössen', 'Sizes')),
-                    for (final g in const ['subtitle', 'artist', 'diagrams', 'inlineDiagrams']) _sizeRow(g, c),
+                    if (widget.onTexts != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            widget.onTexts!();
+                          },
+                          icon: const Icon(Icons.text_fields_rounded, size: 18),
+                          label: Text(
+                            tr('Texte: Grösse in Punkt, fett, kursiv …', 'Text: size in points, bold, italic …'),
+                          ),
+                        ),
+                      ),
+                    label(tr('Griffbilder', 'Chord diagrams')),
+                    for (final g in const ['diagrams', 'inlineDiagrams']) _sizeRow(g, c),
                     label(tr('Vorlage für neue Stücke', 'Template for new pieces')),
                     Text(
                       tr(

@@ -1,6 +1,8 @@
 /// Seite einrichten: Papier, Ränder, Notengrösse und Abstände (gehört zum Stück, steht in der Datei).
 library;
 
+import 'text_look.dart';
+
 class PageSetup {
   const PageSetup({
     this.paper = 'a4',
@@ -20,7 +22,40 @@ class PageSetup {
     this.hideEmpty = false,
     this.fillPages = false,
     this.musicFont = 'bravura',
+    this.textLooks = const {},
   });
+
+  /// Aussehen pro Textart (Schlüssel aus [textKinds]): Grösse in Punkt, fett, kursiv, unterstrichen.
+  final Map<String, TextLook> textLooks;
+
+  /// Angaben zur Textart [kind] (leer = wie vorgegeben).
+  TextLook lookOf(String kind) => textLooks[kind] ?? TextLook.none;
+
+  /// Aussehen einer Textart setzen (leer: fällt aus der Liste).
+  PageSetup withLook(String kind, TextLook look) => copyWith(
+    textLooks: {
+      for (final e in textLooks.entries)
+        if (e.key != kind) e.key: e.value,
+      if (!look.isEmpty) kind: look,
+    },
+  );
+
+  /// Ausgerechnetes Aussehen eines Textes [kind] (Grösse in Linienabständen); [own] = Angaben am
+  /// einzelnen Element, [fallback] ersetzt die Grundgrösse der Textart, [bold]/[italic] den Grundschnitt.
+  TextStyleSp styleOf(String kind, {TextLook? own, double? fallback, bool? bold, bool? italic}) {
+    final k = textKind(kind);
+    final l = (own ?? TextLook.none).over(textLooks[kind]);
+    final base = (fallback ?? k.size) * (k.scale == null ? 1.0 : scaleOf(k.scale!));
+    return (
+      size: l.pt == null ? base : l.pt! * TextLook.mmPerPt / spaceMm,
+      bold: l.bold ?? bold ?? k.bold,
+      italic: l.italic ?? italic ?? k.italic,
+      underline: l.underline ?? false,
+    );
+  }
+
+  /// Grösse eines Textes [kind] in Punkt (wie gerade gezeigt).
+  double ptOf(String kind, {TextLook? own}) => styleOf(kind, own: own).size * spaceMm / TextLook.mmPerPt;
 
   /// Notenschrift: 'bravura' (klassisch gestochen) oder 'petaluma' (Jazz, wie von Hand).
   final String musicFont;
@@ -136,6 +171,7 @@ class PageSetup {
     bool? hideEmpty,
     bool? fillPages,
     String? musicFont,
+    Map<String, TextLook>? textLooks,
   }) => PageSetup(
     paper: paper ?? this.paper,
     landscape: landscape ?? this.landscape,
@@ -154,6 +190,7 @@ class PageSetup {
     hideEmpty: hideEmpty ?? this.hideEmpty,
     fillPages: fillPages ?? this.fillPages,
     musicFont: musicFont ?? this.musicFont,
+    textLooks: textLooks ?? this.textLooks,
   );
 
   static double _r(double v) => (v * 1000).roundToDouble() / 1000;
@@ -179,6 +216,7 @@ class PageSetup {
       if (musicFont != d.musicFont) 'musicFont': musicFont,
       if (fonts.isNotEmpty) 'fonts': {...fonts},
       if (fontScales.isNotEmpty) 'fontSizes': {for (final e in fontScales.entries) e.key: _r(e.value)},
+      if (textLooks.isNotEmpty) 'texts': {for (final e in textLooks.entries) e.key: e.value.toJson()},
     };
   }
 
@@ -224,6 +262,12 @@ class PageSetup {
                 e.value is num &&
                 (_sizeFallback.containsKey(e.key) || ((e.value as num) - 1).abs() > 0.001))
               e.key as String: (e.value as num).toDouble().clamp(0.5, 2.0),
+      },
+      textLooks: {
+        if (j['texts'] case final Map t)
+          for (final e in t.entries)
+            if (isTextKind('${e.key}') && !TextLook.fromJson(e.value).isEmpty)
+              e.key as String: TextLook.fromJson(e.value),
       },
     );
   }

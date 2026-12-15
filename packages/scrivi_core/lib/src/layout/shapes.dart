@@ -103,17 +103,7 @@ DisplayItem shift(DisplayItem it, double dx, double dy, {bool? ghost}) {
         ghost: gh,
       );
     case TextItem t:
-      return TextItem(
-        t.text,
-        t.x + dx,
-        t.y + dy,
-        t.role,
-        t.size,
-        align: t.align,
-        bold: t.bold,
-        italic: t.italic,
-        ghost: gh,
-      );
+      return t.moved(dx, dy, ghost: gh);
     case PathItem p:
       final c = p.commands;
       final out = <double>[];

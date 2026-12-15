@@ -94,8 +94,12 @@ List<_HelpPage> get _pages => [
       'In layout mode, + and − at the end of a line change the bars per line. Ctrl+A selects all lines for the line spacing; the lines follow as you drag.',
     ),
     tr(
-      '„Seite einrichten“ (Menü „Datei“): Papier, Ränder, Notengrösse, Schriften und Grössen (auch Untertitel, Interpret, Griffbilder) und Notenzeichen klassisch oder Jazz – sofort auf dem Blatt.',
-      '“Page setup” (“File” menu): paper, margins, note size, fonts and sizes (also subtitle, artist, chord diagrams) and classic or jazz music symbols – straight on the sheet.',
+      '„Seite einrichten“ (Menü „Datei“): Papier, Ränder, Notengrösse, Schriften und Notenzeichen klassisch oder Jazz – sofort auf dem Blatt.',
+      '“Page setup” (“File” menu): paper, margins, note size, fonts and classic or jazz music symbols – straight on the sheet.',
+    ),
+    tr(
+      '„Texte …“ (Menü „Datei“): jede Textart in Punkt, fett, kursiv, unterstrichen. Doppelklick auf einen Text ändert ihn direkt auf dem Blatt.',
+      '“Text …” (“File” menu): every kind of text in points, bold, italic, underline. Double-click a text to change it right on the sheet.',
     ),
     tr(
       'Doppelklick auf ein Griffbild: Punkte, ○ und × antippen, Bund und Barré wählen.',

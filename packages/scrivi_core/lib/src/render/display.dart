@@ -96,6 +96,7 @@ class TextItem extends DisplayItem {
     this.align = TextAlign.left,
     this.bold = false,
     this.italic = false,
+    this.underline = false,
     super.ghost,
   });
   final String text;
@@ -108,6 +109,21 @@ class TextItem extends DisplayItem {
   final TextAlign align;
   final bool bold;
   final bool italic;
+  final bool underline;
+
+  /// Dieselbe Schrift an anderer Stelle bzw. mit anderem Text.
+  TextItem moved(double dx, double dy, {String? text, bool? ghost}) => TextItem(
+    text ?? this.text,
+    x + dx,
+    y + dy,
+    role,
+    size,
+    align: align,
+    bold: bold,
+    italic: italic,
+    underline: underline,
+    ghost: ghost ?? this.ghost,
+  );
 }
 
 /// Eine Seite: Grösse und Inhalt.

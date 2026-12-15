@@ -16,6 +16,7 @@ export 'src/model/chord_symbol.dart';
 export 'src/model/fraction.dart';
 export 'src/model/pitch.dart';
 export 'src/model/score.dart';
+export 'src/model/text_look.dart';
 export 'src/render/display.dart';
 export 'src/render/glyphs.dart';
 export 'src/layout/engraver.dart';

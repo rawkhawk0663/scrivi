@@ -332,6 +332,55 @@ void main() {
     expect(back.scaleOf('lyrics'), 1.0);
   });
 
+  test('Texte: Grösse in Punkt, fett, kursiv, unterstrichen; pro Textart und pro Element', () {
+    final e = ScoreEditor(ScoreEditor.newScore(title: 'Lied', bars: 2));
+    e.setChordLine('C | G');
+    PageDisplay page() => Engraver(e.score).layout().pages.first;
+    // Der letzte: Akkorde über den Noten kommen nach den Griffbildern oben
+    TextItem text(String s) => page().items.whereType<TextItem>().lastWhere((t) => t.text == s);
+
+    // Grundwerte bleiben wie bisher; die Grösse in Punkt passt zur Notengrösse
+    final title = text('Lied');
+    expect(title.bold, isTrue);
+    expect(e.score.pageSetup.ptOf('title'), closeTo(title.size * 1.75 / TextLook.mmPerPt, 0.01));
+
+    e.setTextLook('title', const TextLook(pt: 20, bold: false, italic: true, underline: true));
+    final t2 = text('Lied');
+    expect(t2.size, closeTo(20 * TextLook.mmPerPt / 1.75, 0.001));
+    expect([t2.bold, t2.italic, t2.underline], [false, true, true]);
+    // Punkt bleibt Punkt, auch wenn die Noten grösser werden
+    e.setPageSetup(e.score.pageSetup.copyWith(spaceMm: 2.0));
+    expect(text('Lied').size, closeTo(20 * TextLook.mmPerPt / 2.0, 0.001));
+
+    // Ein einzelner Akkord: grösser und unterstrichen, der andere bleibt
+    final c = page().handles.firstWhere((h) => h.ref.key == 'chord' && h.label.contains('C'));
+    expect(ScoreEditor.textKindOf(c.ref), 'chord');
+    final before = text('G').size;
+    e.setLook(c.ref, const TextLook(pt: 18, underline: true));
+    expect(text('C').size, closeTo(18 * TextLook.mmPerPt / 2.0, 0.001));
+    expect(text('G').size, closeTo(before, 0.001));
+    expect(page().items.whereType<LineItem>().length, greaterThan(0));
+
+    // Text direkt ändern
+    final h = page().handles.firstWhere((h) => h.ref.key == 'title');
+    expect(e.textOf(h.ref), 'Lied');
+    e.setTextOf(h.ref, 'Neues Lied');
+    expect(e.score.info.title, 'Neues Lied');
+    e.setTextOf(c.ref, 'Am7');
+    expect(e.textOf(c.ref), 'Am7');
+    expect(e.lookOf(c.ref).pt, 18);
+
+    // Speichern und Lesen
+    final back = ScriviFormat.decode(ScriviFormat.encode(e.score));
+    expect(back.pageSetup.lookOf('title'), const TextLook(pt: 20, bold: false, italic: true, underline: true));
+    expect(
+      back.tracks.first.bars.first.voices.first.beats.first.looks['chord'],
+      const TextLook(pt: 18, underline: true),
+    );
+    e.clearElementLooks();
+    expect(e.lookOf(c.ref), TextLook.none);
+  });
+
   test('Griffbilder von Hand ändern: Punkte, ×, ○ und Bund bleiben gespeichert', () {
     final e = ScoreEditor(ScoreEditor.newScore(title: 'Griffe', bars: 2));
     e.setChordLine('C | G');

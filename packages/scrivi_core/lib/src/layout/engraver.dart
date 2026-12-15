@@ -7,6 +7,7 @@ import '../model/fraction.dart';
 import '../model/pitch.dart';
 import '../edit/editor.dart';
 import '../model/score.dart';
+import '../model/text_look.dart';
 import '../render/display.dart';
 import '../render/glyphs.dart';
 import 'shapes.dart';
@@ -148,11 +149,7 @@ final double _thickT = Glyphs.engraving('thickBarlineThickness', 0.5);
 final double _barSep = Glyphs.engraving('barlineSeparation', 0.4);
 
 // Schriftgrössen (Linienabstände)
-const _chordSize = 1.6;
 const _tabSize = 1.25;
-const _sectionSize = 1.45;
-const _textSize = 1.35;
-const _lyricsSize = 1.4;
 const _smallSize = 1.0;
 const _techniqueSize = 1.1;
 const _fingerScale = 0.78;
@@ -320,12 +317,36 @@ class Engraver {
   final LayoutOptions options;
   final TextMeasurer measurer;
 
-  /// Grösse der Texte nach „Seite einrichten“ (Gruppe der Schriften).
-  late final double _titleScale = score.pageSetup.scaleOf('title');
-  late final double _textScale = score.pageSetup.scaleOf('text');
-  late final double _chordSz = _chordSize * score.pageSetup.scaleOf('chord');
-  late final double _lyricsSz = _lyricsSize * score.pageSetup.scaleOf('lyrics');
-  late final double _textSz = _textSize * _textScale;
+  /// Grösse der Texte nach „Seite einrichten“ (Texte: Punkt, sonst Grösse der Gruppe).
+  late final double _lyricsSz = _st('lyrics').size;
+  late final double _textSz = _st('text').size;
+
+  /// Aussehen eines Textes [kind] (Seite einrichten → Texte), [own] = Angaben am Element.
+  TextStyleSp _st(String kind, {TextLook? own, double? size, bool? bold, bool? italic}) =>
+      score.pageSetup.styleOf(kind, own: own, fallback: size, bold: bold, italic: italic);
+
+  /// Text im Aussehen der Textart [kind].
+  TextItem _ti(
+    String kind,
+    String text,
+    double x,
+    double y,
+    TextRole role, {
+    TextAlign align = TextAlign.left,
+    TextLook? own,
+    double? size,
+    bool? bold,
+    bool? italic,
+  }) {
+    final s = _st(kind, own: own, size: size, bold: bold, italic: italic);
+    return TextItem(text, x, y, role, s.size, align: align, bold: s.bold, italic: s.italic, underline: s.underline);
+  }
+
+  /// Breite eines Textes im Aussehen von [kind].
+  double _tw(String kind, String text, TextRole role, {TextLook? own, double? size, bool? bold, bool? italic}) {
+    final s = _st(kind, own: own, size: size, bold: bold, italic: italic);
+    return measurer.width(text, role, s.size, bold: s.bold, italic: s.italic);
+  }
 
   /// Neue Seite mit den gewählten Schriften.
   PageDisplay _newPage(double w, double h) => PageDisplay(w, h, spaceMm: options.spaceMm, fonts: score.pageSetup.fonts);
@@ -739,13 +760,13 @@ class Engraver {
         }
         if (e.beat.chordId != null) {
           // Akkordnamen brauchen ihre ganze Breite, sonst rutschen sie von ihrer Note weg.
-          w = math.max(w, _chordWidth(_chordParts(e.beat.chordId!), _chordSz) + 0.5);
+          w = math.max(w, _chordWidth(_chordParts(e.beat.chordId!), e.beat.looks['chord']) + 0.5);
           if (_inlineDiagrams) w = math.max(w, (_track.staff.stringCount - 1) * _inlineSs + 1.6);
         }
         if (e.beat.lyrics.isNotEmpty) {
           // Alle Strophen: die längste Silbe bestimmt den Platz
           for (final l in e.beat.lyrics) {
-            w = math.max(w, measurer.width(l, TextRole.lyrics, _lyricsSz) + 0.6);
+            w = math.max(w, _tw('lyrics', l, TextRole.lyrics, own: e.beat.looks['lyrics']) + 0.6);
           }
         }
         minW = math.max(minW, w);
@@ -1072,7 +1093,9 @@ class Engraver {
     final cx = options.pageWidth / 2;
     final de = options.germanNoteNames;
     final top = y;
-    final ts = _titleScale, xs = _textScale;
+    // Abstände wachsen mit der Schrift (Grösse geteilt durch die Grundgrösse)
+    double r(String kind) => _st(kind).size / textKind(kind).size;
+    final ts = r('title'), xs = _st('credits').size / 1.25;
     // Bei mehreren Spuren: Name des Instruments oben links (Einzelstimmen beim Drucken)
     final part = score.tracks.length > 1 && !_inScore ? _track.name.trim() : '';
     if (part.isNotEmpty) {
@@ -1080,7 +1103,7 @@ class Engraver {
         page,
         'part',
         de ? 'Instrument' : 'Instrument',
-        TextItem(part, options.marginLeft, y + 3.0, TextRole.credit, 1.6 * xs, bold: true),
+        _ti('part', part, options.marginLeft, y + 3.0, TextRole.credit),
         options.marginLeft,
         top,
       );
@@ -1091,51 +1114,45 @@ class Engraver {
         page,
         'title',
         de ? 'Titel' : 'Title',
-        TextItem(info.title, cx, y, TextRole.title, 3.2 * ts, align: TextAlign.center, bold: true),
+        _ti('title', info.title, cx, y, TextRole.title, align: TextAlign.center),
         cx,
         top,
       );
       y += 1.2 * ts;
     } else if (part.isNotEmpty) {
-      y += 4.2 * xs;
+      y += 4.2 * r('part');
     }
     if (info.subtitle.isNotEmpty) {
-      final ss = score.pageSetup.scaleOf('subtitle');
+      final ss = r('subtitle');
       y += 2.0 * ss;
       _head(
         page,
         'subtitle',
         de ? 'Untertitel' : 'Subtitle',
-        TextItem(info.subtitle, cx, y, TextRole.subtitle, 1.8 * ss, align: TextAlign.center),
+        _ti('subtitle', info.subtitle, cx, y, TextRole.subtitle, align: TextAlign.center),
         cx,
         top,
       );
       y += 0.6 * ss;
     }
     if (info.artist.isNotEmpty) {
-      final as = score.pageSetup.scaleOf('artist');
+      final as = r('artist');
       y += 1.8 * as;
       _head(
         page,
         'artist',
         de ? 'Interpret' : 'Artist',
-        TextItem(info.artist, cx, y, TextRole.credit, 1.5 * as, align: TextAlign.center),
+        _ti('artist', info.artist, cx, y, TextRole.credit, align: TextAlign.center),
         cx,
         top,
       );
       y += 0.6 * as;
     }
     if (info.album.isNotEmpty) {
-      y += 1.6 * xs;
-      _head(
-        page,
-        'album',
-        'Album',
-        TextItem(info.album, cx, y, TextRole.credit, 1.3 * xs, align: TextAlign.center, italic: true),
-        cx,
-        top,
-      );
-      y += 0.5 * xs;
+      final al = r('album');
+      y += 1.6 * al;
+      _head(page, 'album', 'Album', _ti('album', info.album, cx, y, TextRole.credit, align: TextAlign.center), cx, top);
+      y += 0.5 * al;
     }
     // Rechts: Text und Musik; links: wer die Noten geschrieben hat
     final words = info.words.trim(), music = info.music.trim();
@@ -1159,18 +1176,18 @@ class Engraver {
         page,
         'credits',
         de ? 'Text und Musik' : 'Words and music',
-        TextItem(t, options.pageWidth - options.marginRight, ry, TextRole.credit, 1.25 * xs, align: TextAlign.right),
+        _ti('credits', t, options.pageWidth - options.marginRight, ry, TextRole.credit, align: TextAlign.right),
         options.pageWidth - options.marginRight,
         top,
       );
     }
     for (final t in left) {
-      ly += 1.6 * xs;
+      ly += 1.6 * r('tabber');
       _head(
         page,
         'tabber',
         de ? 'Transkription' : 'Transcriber',
-        TextItem(t, options.marginLeft, ly, TextRole.credit, 1.25 * xs),
+        _ti('tabber', t, options.marginLeft, ly, TextRole.credit),
         options.marginLeft,
         top,
       );
@@ -1180,12 +1197,12 @@ class Engraver {
     for (final line in info.instructions.split('\n')) {
       final t = line.trim();
       if (t.isEmpty) continue;
-      y += 1.9 * xs;
+      y += 1.9 * r('instructions');
       _head(
         page,
         'instructions',
         de ? 'Anleitungen' : 'Instructions',
-        TextItem(t, options.marginLeft, y, TextRole.text, 1.35 * xs, italic: true),
+        _ti('instructions', t, options.marginLeft, y, TextRole.text),
         options.marginLeft,
         top,
       );
@@ -1198,17 +1215,7 @@ class Engraver {
     final n = score.headNudge(_view, key);
     final hidden = score.hidden.contains(key);
     if (hidden && !options.showHidden) return;
-    final it = TextItem(
-      t.text,
-      t.x + n.dx,
-      t.y + n.dy,
-      t.role,
-      t.size,
-      align: t.align,
-      bold: t.bold,
-      italic: t.italic,
-      ghost: hidden,
-    );
+    final it = t.moved(n.dx, n.dy, ghost: hidden);
     page.items.add(it);
     page.handles.add(_textHandle(LayoutRef(key), label, it, ax, ay, n));
   }
@@ -1280,12 +1287,12 @@ class Engraver {
     for (var p = 0; p < pages.length; p++) {
       final left = mode == 2 && p.isOdd;
       pages[p].items.add(
-        TextItem(
+        _ti(
+          'pageNumber',
           '${p + 1} / ${pages.length}',
           mode == 1 ? options.pageWidth / 2 : (left ? options.marginLeft : options.pageWidth - options.marginRight),
           options.pageHeight - options.marginBottom / 2,
           TextRole.small,
-          _smallSize,
           align: mode == 1 ? TextAlign.center : (left ? TextAlign.left : TextAlign.right),
         ),
       );
@@ -1309,12 +1316,12 @@ class Engraver {
       page,
       'copyright',
       'Copyright',
-      TextItem(
+      _ti(
+        'copyright',
         cr,
         options.pageWidth / 2,
         bottom + options.marginBottom / 2,
         TextRole.small,
-        _smallSize,
         align: TextAlign.center,
       ),
       options.pageWidth / 2,
@@ -1375,7 +1382,7 @@ class Engraver {
     if (!_tab && !_standardTuning) parts.add(staff.tuning.map(_noteName).join(' '));
     if (parts.isEmpty) return y;
     y += 1.4;
-    page.items.add(TextItem(parts.join('   ·   '), options.marginLeft, y, TextRole.text, _textSz, bold: true));
+    page.items.add(_ti('setup', parts.join('   ·   '), options.marginLeft, y, TextRole.text));
     return y + 1.6;
   }
 
@@ -1418,7 +1425,7 @@ class Engraver {
     if (list.isEmpty) return y;
     // Grösse nach „Seite einrichten“ (Griffbilder oben)
     final k = score.pageSetup.scaleOf('diagrams');
-    final nameSize = 1.35 * k;
+    final nameSize = _st('diagramName').size;
     final fs = 1.0 * k; // Bundabstand
     final gap = 1.6 * k;
     final n = _track.staff.stringCount;
@@ -1427,7 +1434,7 @@ class Engraver {
     final gridW = (n - 1) * ss;
     var cw = gridW + 2.6 * k;
     for (final (name, _, _) in list) {
-      cw = math.max(cw, measurer.width(name, TextRole.chord, nameSize, bold: true) + 0.6);
+      cw = math.max(cw, _tw('diagramName', name, TextRole.chord) + 0.6);
     }
     final perRow = math.max(1, ((options.contentWidth + gap) / (cw + gap)).floor());
     final rowH = (2.6 + frets + 1.8) * k;
@@ -1494,9 +1501,7 @@ class Engraver {
     final n = d.stringCount;
     final gridW = (n - 1) * ss;
     if (name.isNotEmpty) {
-      items.add(
-        TextItem(name, gx + gridW / 2, y + 1.1 * k, TextRole.chord, nameSize, align: TextAlign.center, bold: true),
-      );
+      items.add(_ti('diagramName', name, gx + gridW / 2, y + 1.1 * k, TextRole.chord, align: TextAlign.center));
     }
     final gy = y + (name.isEmpty ? 1.1 : 2.6) * k;
     final lw = 0.09 * k, half = 0.045 * k;
@@ -1561,7 +1566,10 @@ class Engraver {
       _chordParts(id).map((p) => p.stack == null ? p.text : '(${p.stack!.reversed.join(',')})').join();
 
   /// Breite eines Akkordsymbols, wie es gezeichnet wird.
-  double _chordWidth(List<ChordPart> parts, double size) => drawChord(parts, 0, 0, size, measurer).width;
+  double _chordWidth(List<ChordPart> parts, [TextLook? own]) {
+    final st = _st('chord', own: own);
+    return drawChord(parts, 0, 0, st.size, measurer, bold: st.bold, italic: st.italic).width;
+  }
 
   /// Griffbilder über den Noten (statt bzw. zusätzlich zum Namen)?
   bool get _inlineDiagrams {
@@ -1743,6 +1751,24 @@ class _SystemBuilder {
   double tw(String t, TextRole role, double size, {bool bold = false, bool italic = false}) =>
       e.measurer.width(t, role, size, bold: bold, italic: italic);
 
+  /// Text im Aussehen der Textart [kind] (Seite einrichten → Texte); gibt die Breite zurück.
+  double styled(
+    String kind,
+    String t,
+    double x,
+    double y,
+    TextRole role, {
+    TextAlign align = TextAlign.left,
+    TextLook? own,
+    double? size,
+    bool? bold,
+    bool? italic,
+  }) {
+    final it = e._ti(kind, t, x, y, role, align: align, own: own, size: size, bold: bold, italic: italic);
+    add(it);
+    return e.measurer.width(t, role, it.size, bold: it.bold, italic: it.italic);
+  }
+
   Iterable<_Ev> get events sync* {
     for (final m in s.measures) {
       for (final c in m.cols) {
@@ -1788,12 +1814,12 @@ class _SystemBuilder {
       if (m.timeChange) _timeSig(m.mb.time, m.x + 0.3, center: mid);
     }
     if (e._topStaff && e._showBarNumber(m0.index, lineStart: true)) {
-      text('${m0.index + 1}', s.x0, _tabTop - 1.0, TextRole.barNumber, _smallSize);
+      styled('barNumber', '${m0.index + 1}', s.x0, _tabTop - 1.0, TextRole.barNumber);
     }
     for (var j = 1; j < s.measures.length; j++) {
       final m = s.measures[j];
       if (e._topStaff && e._showBarNumber(m.index, lineStart: false)) {
-        text('${m.index + 1}', m.x + 0.2, _tabTop - 1.0, TextRole.barNumber, _smallSize);
+        styled('barNumber', '${m.index + 1}', m.x + 0.2, _tabTop - 1.0, TextRole.barNumber);
       }
     }
     final rhythmBottom = _tabRhythm();
@@ -2029,7 +2055,7 @@ class _SystemBuilder {
     if (s.first || m.timeChange) _timeSig(m.mb.time, x);
     // Taktnummer über dem Schlüssel (ausser beim ersten Takt)
     if (e._topStaff && e._showBarNumber(m.index, lineStart: true)) {
-      text('${m.index + 1}', s.x0, -2.2, TextRole.barNumber, _smallSize);
+      styled('barNumber', '${m.index + 1}', s.x0, -2.2, TextRole.barNumber);
     }
   }
 
@@ -2040,7 +2066,7 @@ class _SystemBuilder {
   void _measure(_Meas m, int j) {
     // Taktnummer mitten in der Zeile (alle 5 bzw. jeder Takt)
     if (j > 0 && e._topStaff && e._showBarNumber(m.index, lineStart: false)) {
-      text('${m.index + 1}', m.x + 0.2, -2.2, TextRole.barNumber, _smallSize);
+      styled('barNumber', '${m.index + 1}', m.x + 0.2, -2.2, TextRole.barNumber);
     }
     final startX = j == 0 ? _contentStart : m.x;
     var x = startX;
@@ -2444,7 +2470,7 @@ class _SystemBuilder {
       final start = items.length;
       _ghost = ev.beat.hidden.contains('labels');
       for (final t in labels) {
-        text(t, cx, y, TextRole.technique, _techniqueSize, align: TextAlign.center, italic: true);
+        styled('technique', t, cx, y, TextRole.technique, align: TextAlign.center);
         y -= 1.3;
       }
       _ghost = false;
@@ -2880,13 +2906,23 @@ class _SystemBuilder {
         final hiddenChord = ev.beat.hidden.contains('chord');
         _ghost = hiddenChord;
         if (showText || diagram == null) {
-          final d = drawChord(parts, x0, cy, e._chordSz, e.measurer);
+          final st = e._st('chord', own: ev.beat.looks['chord']);
+          final d = drawChord(
+            parts,
+            x0,
+            cy,
+            st.size,
+            e.measurer,
+            bold: st.bold,
+            italic: st.italic,
+            underline: st.underline,
+          );
           for (final it in d.items) {
             add(it);
           }
           right = x0 + d.width;
           hTop = d.top;
-          hBottom = cy + e._chordSz * 0.25;
+          hBottom = cy + st.size * 0.25;
           if (!hiddenChord) newTop = math.min(newTop, d.top - n.dy);
         }
         if (diagram != null) {
@@ -2950,7 +2986,8 @@ class _SystemBuilder {
       final rowEnds = <double>[];
       for (final ev in textEvs) {
         final n = ev.beat.nudges['text'] ?? Nudge.zero;
-        final w = tw(ev.beat.text!, TextRole.text, e._textSz, italic: true);
+        final own = ev.beat.looks['text'];
+        final w = e._tw('text', ev.beat.text!, TextRole.text, own: own);
         var row = rowEnds.indexWhere((end) => ev.x > end + 0.8);
         if (row < 0) {
           rowEnds.add(0);
@@ -2958,7 +2995,7 @@ class _SystemBuilder {
         }
         rowEnds[row] = ev.x + w;
         final ry = y - row * e._textSz * 1.25;
-        final it = TextItem(ev.beat.text!, ev.x + n.dx, ry + n.dy, TextRole.text, e._textSz, italic: true);
+        final it = e._ti('text', ev.beat.text!, ev.x + n.dx, ry + n.dy, TextRole.text, own: own);
         _nudge = n;
         final hiddenText = ev.beat.hidden.contains('text');
         _hidden(hiddenText, () => add(it));
@@ -2968,7 +3005,7 @@ class _SystemBuilder {
       }
       for (final m in swings) {
         final label = m.mb.swing ? 'Swing' : (e.options.germanNoteNames ? 'Gerade' : 'Straight');
-        text(label, m.x + 1.0, y, TextRole.text, e._textSz, bold: true);
+        styled('directions', label, m.x + 1.0, y, TextRole.text, bold: true, italic: false);
       }
       for (final m in jumps) {
         _directions(m, y);
@@ -2987,14 +3024,16 @@ class _SystemBuilder {
       for (final m in sections) {
         final label = m.mb.section!.label;
         final ax = (m == s.measures.first ? s.x0 : m.x) + 0.2;
-        final w = tw(label, TextRole.section, _sectionSize, bold: true);
+        final own = m.mb.looks['section'];
+        final sz = e._st('section', own: own).size;
+        final w = e._tw('section', label, TextRole.section, own: own);
         final n = e.score.barNudge(e._view, m.index, 'section');
         final x = ax + n.dx, sy = y + n.dy;
         _nudge = n;
         final hiddenSection = m.mb.hidden.contains('section');
         _hidden(hiddenSection, () {
-          add(RectItem(x - 0.4, sy - _sectionSize * 0.95, w + 0.8, _sectionSize * 1.35, fill: false, thickness: 0.14));
-          text(label, x, sy, TextRole.section, _sectionSize, bold: true);
+          add(RectItem(x - 0.4, sy - sz * 0.95, w + 0.8, sz * 1.35, fill: false, thickness: 0.14));
+          styled('section', label, x, sy, TextRole.section, own: own);
         });
         _nudge = Nudge.zero;
         if (hiddenSection && !e.options.showHidden) continue;
@@ -3003,9 +3042,9 @@ class _SystemBuilder {
             LayoutRef('section', bar: m.index),
             '${_de ? 'Formteil' : 'Section'} $label',
             x - 0.4,
-            sy - _sectionSize * 0.95,
+            sy - sz * 0.95,
             x + w + 0.4,
-            sy + _sectionSize * 0.4,
+            sy + sz * 0.4,
             ax - 0.2,
             _lineTop,
             n,
@@ -3038,7 +3077,8 @@ class _SystemBuilder {
           tx += 0.5;
         }
         final bpm = t.bpm == t.bpm.roundToDouble() ? t.bpm.round().toString() : t.bpm.toStringAsFixed(1);
-        text(' = $bpm', tx, y, TextRole.tempo, 1.3);
+        final tOwn = t.bar < e.score.masterBars.length ? e.score.masterBars[t.bar].looks['tempo'] : null;
+        final tWidth = styled('tempo', ' = $bpm', tx, y, TextRole.tempo, own: tOwn);
         _ghost = false;
         _nudge = Nudge.zero;
         handles.add(
@@ -3047,7 +3087,7 @@ class _SystemBuilder {
             '${_de ? 'Tempo' : 'Tempo'} $bpm',
             x,
             y - 2.7 * 0.8 - 0.2,
-            tx + tw(' = $bpm', TextRole.tempo, 1.3),
+            tx + tWidth,
             y + 0.4,
             ax,
             _lineTop,
@@ -3140,7 +3180,7 @@ class _SystemBuilder {
       if (!contFromPrev) {
         line(x1, y, x1, y + 1.8, 0.16);
         final sorted = set.toList()..sort();
-        text(sorted.map((n) => '$n.').join(' '), x1 + 0.4, y + 1.4, TextRole.volta, 1.2);
+        styled('volta', sorted.map((n) => '$n.').join(' '), x1 + 0.4, y + 1.4, TextRole.volta);
       }
       if (endM.mb.hasRepeatEnd && !contToNext) line(x2, y, x2, y + 1.8, 0.16);
       k = j + 1;
@@ -3159,21 +3199,21 @@ class _SystemBuilder {
         case Direction.coda || Direction.doubleCoda:
           glyph('coda', start, y + 0.2, scale: 0.6);
         case Direction.fine:
-          text('Fine', end, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true, bold: true);
+          styled('directions', 'Fine', end, y, TextRole.text, align: TextAlign.right, bold: true);
         case Direction.daCapo:
-          text('D.C.', end, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true);
+          styled('directions', 'D.C.', end, y, TextRole.text, align: TextAlign.right);
         case Direction.daCapoAlFine:
-          text('D.C. al Fine', end, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true);
+          styled('directions', 'D.C. al Fine', end, y, TextRole.text, align: TextAlign.right);
         case Direction.daCapoAlCoda:
-          text('D.C. al Coda', end, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true);
+          styled('directions', 'D.C. al Coda', end, y, TextRole.text, align: TextAlign.right);
         case Direction.dalSegno:
-          text('D.S.', end, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true);
+          styled('directions', 'D.S.', end, y, TextRole.text, align: TextAlign.right);
         case Direction.dalSegnoAlFine:
-          text('D.S. al Fine', end, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true);
+          styled('directions', 'D.S. al Fine', end, y, TextRole.text, align: TextAlign.right);
         case Direction.dalSegnoAlCoda:
-          text('D.S. al Coda', end, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true);
+          styled('directions', 'D.S. al Coda', end, y, TextRole.text, align: TextAlign.right);
         case Direction.toCoda:
-          text('To Coda', end - 2.6, y, TextRole.text, e._textSz, align: TextAlign.right, italic: true);
+          styled('directions', 'To Coda', end - 2.6, y, TextRole.text, align: TextAlign.right);
           glyph('coda', end - 2.3, y + 0.2, scale: 0.6);
       }
     }
@@ -3303,8 +3343,10 @@ class _SystemBuilder {
           final t = ev.beat.lyrics[l];
           if (t.isEmpty) continue;
           final y = rowBottom + 0.6 + e._lyricsSz * (1 + l * 1.3) + n.dy;
-          text(t, cx, y, TextRole.lyrics, e._lyricsSz, align: TextAlign.center);
-          w = math.max(w, tw(t, TextRole.lyrics, e._lyricsSz));
+          w = math.max(
+            w,
+            styled('lyrics', t, cx, y, TextRole.lyrics, align: TextAlign.center, own: ev.beat.looks['lyrics']),
+          );
           last = l;
         }
         _ghost = false;
@@ -3381,7 +3423,14 @@ class _SystemBuilder {
     if (s.first && !e._standardTuning) {
       for (var k = 0; k < n; k++) {
         final ly = _stringY(k);
-        text(e._noteName(track.staff.tuning[k]), s.x0 - 0.5, ly + 0.36, TextRole.small, 1.0, align: TextAlign.right);
+        styled(
+          'tuning',
+          e._noteName(track.staff.tuning[k]),
+          s.x0 - 0.5,
+          ly + 0.36,
+          TextRole.small,
+          align: TextAlign.right,
+        );
       }
     }
     // Taktlinien und Wiederholungen
@@ -3402,13 +3451,13 @@ class _SystemBuilder {
           final n = ev.beat.nudges['labels'] ?? Nudge.zero;
           final start = items.length;
           _hidden(ev.beat.hidden.contains('labels'), () {
-            text(labels.join(' '), cx, ly, TextRole.technique, _techniqueSize, align: TextAlign.center, italic: true);
+            styled('technique', labels.join(' '), cx, ly, TextRole.technique, align: TextAlign.center);
           });
           _nudged(start, _beatRef(ev, 'labels'), labels.join(' '), n, cx, _tabTop);
         }
         // Ein-/Ausblenden nur hier, wenn keine Notenzeile da ist (sonst steht es über den Noten)
         if (e._tabOnly && ev.beat.fade != 0) {
-          final w = labels.isEmpty ? 0.0 : tw(labels.join(' '), TextRole.technique, _techniqueSize, italic: true);
+          final w = labels.isEmpty ? 0.0 : e._tw('technique', labels.join(' '), TextRole.technique);
           _fadeMark(cx + (w > 0 ? w / 2 + 1.4 : 0), ly - 0.35, ev.beat.fade);
         }
       }
@@ -3509,7 +3558,7 @@ class _SystemBuilder {
   bool _techniqueTwoRows() {
     final runs = _techniqueRuns();
     double end((String, double, double, _Ev) r) =>
-        math.max(r.$3, r.$2 + tw(r.$1, TextRole.technique, _techniqueSize, italic: true)) + 0.4;
+        math.max(r.$3, r.$2 + e._tw('technique', r.$1, TextRole.technique)) + 0.4;
     for (final a in runs.where((r) => r.$1 == 'P.M.')) {
       for (final b in runs.where((r) => r.$1 != 'P.M.')) {
         if (a.$2 < end(b) && b.$2 < end(a)) return true;
@@ -3528,8 +3577,7 @@ class _SystemBuilder {
       final a = x1 + n.dx, b = x2 + n.dx;
       _nudge = n;
       _ghost = ev.beat.hidden.contains(key);
-      text(label, a, ly, TextRole.technique, _techniqueSize, italic: true);
-      final lw = tw(label, TextRole.technique, _techniqueSize, italic: true);
+      final lw = styled('technique', label, a, ly, TextRole.technique);
       if (b > a + lw + 0.6) {
         line(a + lw + 0.3, ly - 0.35, b, ly - 0.35, 0.12, dash: (0.4, 0.3));
         line(b, ly - 0.35, b, ly + 0.3, 0.12);

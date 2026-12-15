@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../model/pitch.dart';
 import '../model/score.dart';
+import '../model/text_look.dart';
 import 'gp_reader.dart' show ScoreFileException, ScoreFileProblem;
 
 /// Das eigene Dateiformat `.scrivi`: das ganze Stück als lesbarer Text (JSON).
@@ -112,6 +113,7 @@ class ScriviFormat {
     'swing': m.swing,
     'nudges': _nudges(m.nudges),
     'hidden': _hidden(m.hidden),
+    'looks': _looks(m.looks),
     'break': m.breakAfter == 0 ? null : m.breakAfter,
     'views': _barViews(m),
   });
@@ -145,6 +147,23 @@ class ScriviFormat {
         if (!e.value.isZero) e.key: [_r(e.value.dx), _r(e.value.dy)],
     };
     return out.isEmpty ? null : out;
+  }
+
+  /// Aussehen einzelner Texte: {"chord": {"pt": 12, "b": true}}; leere weglassen.
+  static Map<String, dynamic>? _looks(Map<String, TextLook> l) {
+    final out = {
+      for (final e in l.entries)
+        if (!e.value.isEmpty) e.key: e.value.toJson(),
+    };
+    return out.isEmpty ? null : out;
+  }
+
+  static Map<String, TextLook> _readLooks(Object? v) {
+    if (v is! Map) return const {};
+    return {
+      for (final e in v.entries)
+        if (!TextLook.fromJson(e.value).isEmpty) '${e.key}': TextLook.fromJson(e.value),
+    };
   }
 
   static Map<String, Nudge> _readNudges(Object? v) {
@@ -242,6 +261,7 @@ class ScriviFormat {
       'slur': b.slur == 0 ? null : b.slur,
       'nudges': _nudges(b.nudges),
       'hidden': _hidden(b.hidden),
+      'looks': _looks(b.looks),
     });
   }
 
@@ -358,6 +378,7 @@ class ScriviFormat {
       swing: _bool(m['swing']),
       nudges: _readNudges(m['nudges']),
       hidden: _readHidden(m['hidden']),
+      looks: _readLooks(m['looks']),
       breakAfter: _int(m['break']).clamp(-1, 2),
       viewBreaks: {
         for (final e in _map(m['views']).entries)
@@ -465,6 +486,7 @@ class ScriviFormat {
       slur: _int(b['slur']).clamp(0, 3),
       nudges: _readNudges(b['nudges']),
       hidden: _readHidden(b['hidden']),
+      looks: _readLooks(b['looks']),
     );
   }
 

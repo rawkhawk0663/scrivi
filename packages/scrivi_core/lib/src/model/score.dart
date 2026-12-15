@@ -1,6 +1,7 @@
 import 'chord_symbol.dart';
 import 'fraction.dart';
 import 'page_setup.dart';
+import 'text_look.dart';
 import 'pitch.dart';
 import '../render/display.dart' show LayoutRef;
 
@@ -322,11 +323,15 @@ class MasterBar {
     this.viewBreaks = const {},
     this.viewNudges = const {},
     this.hidden = const {},
+    this.looks = const {},
   }) : endings = endings ?? {},
        directions = directions ?? {};
 
   /// Ausgeblendet (am Bildschirm grau, beim Drucken nicht zu sehen): 'section'.
   final Set<String> hidden;
+
+  /// Aussehen einzelner Texte an diesem Takt ('section', 'tempo'), über dem der Textart.
+  final Map<String, TextLook> looks;
 
   /// Eigenes Layout einer Ansicht (siehe [Score.ownLayouts]): Umbruch nach diesem Takt pro Ansicht
   /// ('score' = Partitur, 'part0', 'part1' … = Einzelstimme der Spur).
@@ -376,6 +381,7 @@ class MasterBar {
     Map<String, int>? viewBreaks,
     Map<String, Map<String, Nudge>>? viewNudges,
     Set<String>? hidden,
+    Map<String, TextLook>? looks,
   }) => MasterBar(
     time: time ?? this.time,
     key: key ?? this.key,
@@ -392,6 +398,7 @@ class MasterBar {
     viewBreaks: viewBreaks ?? this.viewBreaks,
     viewNudges: viewNudges ?? this.viewNudges,
     hidden: hidden ?? this.hidden,
+    looks: looks ?? this.looks,
   );
 }
 
@@ -653,6 +660,7 @@ class Beat {
     this.slur = 0,
     this.nudges = const {},
     this.hidden = const {},
+    this.looks = const {},
   }) : notes = notes ?? [],
        lyrics = lyrics ?? [];
 
@@ -660,6 +668,9 @@ class Beat {
   /// Schlüssel von [nudges] ('chord', 'text', 'dynamic', 'lyrics', 'finger', 'pm', 'letring',
   /// 'slur', 'labels', 'bend', 'hairpin').
   final Set<String> hidden;
+
+  /// Aussehen einzelner Texte an diesem Schlag ('chord', 'text', 'lyrics'), über dem der Textart.
+  final Map<String, TextLook> looks;
 
   final NoteDuration duration;
   final List<Note> notes;
@@ -743,6 +754,7 @@ class Beat {
     int? slur,
     Map<String, Nudge>? nudges,
     Set<String>? hidden,
+    Map<String, TextLook>? looks,
   }) => Beat(
     duration: duration ?? this.duration,
     notes: notes ?? [...this.notes],
@@ -766,6 +778,7 @@ class Beat {
     slur: slur ?? this.slur,
     nudges: nudges ?? this.nudges,
     hidden: hidden ?? this.hidden,
+    looks: looks ?? this.looks,
   );
 }
 

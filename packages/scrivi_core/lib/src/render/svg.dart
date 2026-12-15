@@ -60,8 +60,9 @@ String pageToSvg(PageDisplay page, {double unit = 10, Map<TextRole, String>? fon
         final family = fonts?[t.role] ?? 'sans-serif';
         final weight = t.bold ? ' font-weight="bold"' : '';
         final style = t.italic ? ' font-style="italic"' : '';
+        final deco = t.underline ? ' text-decoration="underline"' : '';
         b.writeln(
-          '<text x="${n(t.x)}" y="${n(t.y)}" font-family="$family" font-size="${n(t.size)}" text-anchor="$anchor"$weight$style>${_esc(t.text)}</text>',
+          '<text x="${n(t.x)}" y="${n(t.y)}" font-family="$family" font-size="${n(t.size)}" text-anchor="$anchor"$weight$style$deco>${_esc(t.text)}</text>',
         );
     }
     if (it.ghost) b.writeln('</g>');

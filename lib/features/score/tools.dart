@@ -41,6 +41,9 @@ abstract class ToolHost {
   Future<void> editTitle();
   Future<void> editChordStyle();
   Future<void> editPageSetup();
+
+  /// Seite „Texte“: Grösse in Punkt, fett, kursiv, unterstrichen pro Textart.
+  Future<void> editTextStyles();
   Future<void> editTranspose();
 
   /// Spur: Name, Klang, Stimmung/Kapo (Spur am Cursor), neue Spur.
@@ -1267,6 +1270,30 @@ final List<ToolDef> allTools = [
       'layout',
     ],
     run: (h) => h.editPageSetup(),
+  ),
+  ToolDef(
+    id: 'text-styles',
+    group: ToolGroup.piece,
+    look: const IconLook(Icons.text_fields_rounded),
+    de: 'Texte: Grösse, fett, kursiv …',
+    en: 'Text: size, bold, italic …',
+    keywords: const [
+      'text',
+      'texte',
+      'schrift',
+      'font',
+      'grösse',
+      'size',
+      'punkt',
+      'point',
+      'fett',
+      'bold',
+      'kursiv',
+      'italic',
+      'unterstrichen',
+      'underline',
+    ],
+    run: (h) => h.editTextStyles(),
   ),
   ToolDef(
     id: 'chord-style',

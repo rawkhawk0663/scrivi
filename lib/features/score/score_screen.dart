@@ -37,6 +37,7 @@ import '../settings/settings_screen.dart';
 import 'chord_diagram_dialog.dart';
 import 'chord_style_dialog.dart';
 import 'page_setup_dialog.dart';
+import 'text_styles_dialog.dart';
 import 'cursor_strip.dart';
 import 'edit_tools.dart';
 import 'export_dialog.dart';
@@ -990,6 +991,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
         item(tr('Angaben zum Stück …', 'Piece information …'), Icons.info_outline_rounded, null, editTitle),
         item(tr('Kurzanleitung', 'Quick guide'), Icons.menu_book_outlined, null, () => showHelpDialog(context)),
         item(tr('Seite einrichten …', 'Page setup …'), Icons.description_outlined, null, editPageSetup),
+        item(tr('Texte …', 'Text …'), Icons.text_fields_rounded, null, editTextStyles),
         item(tr('Akkordsymbole …', 'Chord symbols …'), Icons.music_note_outlined, null, editChordStyle),
         const Divider(height: 1),
         item(
@@ -1229,6 +1231,29 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       (s, first) => apply((e) => e.setPageSetup(s, joinUndo: !first)),
       template: settings != null && settings.hasTemplate ? settings.pageTemplate : null,
       onSaveTemplate: settings == null ? null : (s) => settings.setTemplate(s, editor.score.chordStyle),
+      onTexts: editTextStyles,
+    );
+  }
+
+  @override
+  Future<void> editTextStyles() async {
+    final e = _editor;
+    if (e == null) return;
+    await showTextStyles(context, editor: e, apply: apply);
+  }
+
+  /// Doppelklick auf einen Text: Text und Aussehen direkt ändern.
+  Future<void> _editText(core.LayoutRef ref, Offset at) async {
+    final e = _editor;
+    if (e == null) return;
+    const info = {'title', 'subtitle', 'artist', 'album', 'credits', 'tabber', 'instructions', 'copyright'};
+    await showTextEdit(
+      context,
+      at: at,
+      editor: e,
+      ref: ref,
+      apply: apply,
+      onMore: ref.bar == null && info.contains(ref.key) ? editTitle : null,
     );
   }
 
@@ -1888,6 +1913,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
                   onEditTap: _layoutMode ? null : _onEditTap,
                   onEditInfo: _layoutMode || _editor == null ? null : editTitle,
                   onDiagram: _editor == null ? null : _editDiagram,
+                  onText: _editor == null ? null : _editText,
                   onEditKey: _onEditKey,
                   onPen: _layoutMode ? null : _onPen,
                   penWrites: _penNotes && !_layoutMode,
@@ -2306,6 +2332,7 @@ class _PagesViewer extends StatefulWidget {
     this.onEditTap,
     this.onEditInfo,
     this.onDiagram,
+    this.onText,
     this.onEditKey,
     this.onPen,
     this.penWrites = false,
@@ -2351,6 +2378,9 @@ class _PagesViewer extends StatefulWidget {
 
   /// Doppelklick auf ein Griffbild: Spur und Akkordname.
   final void Function(int track, String name)? onDiagram;
+
+  /// Doppelklick auf einen Text (Stelle auf dem Bildschirm).
+  final void Function(core.LayoutRef ref, Offset at)? onText;
   final bool Function(KeyEvent)? onEditKey;
 
   /// Strich mit dem Stift (Radierer = Durchkritzeln); [to] beim Bereich.
@@ -2417,6 +2447,7 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
   @override
   void dispose() {
     _liveTimer?.cancel();
+    _infoTimer?.cancel();
     widget.player?.position.removeListener(_follow);
     _fling.dispose();
     _focus.dispose();
@@ -2675,23 +2706,49 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
   DateTime _lastDown = DateTime(0);
   Offset _lastDownAt = Offset.zero;
 
-  /// Zweiter Klick kurz nach dem ersten an derselben Stelle: auf einem Griffbild öffnet er den Editor.
+  /// Einfaches Antippen des Kopfs öffnet die Angaben erst, wenn kein zweiter Klick folgt.
+  Timer? _infoTimer;
+
+  /// Zeit des letzten Doppelklicks auf ein Griffbild oder einen Text (das Loslassen danach zählt nicht).
+  DateTime _doubledAt = DateTime(0);
+
+  /// Zweiter Klick kurz nach dem ersten an derselben Stelle: auf einem Griffbild öffnet er den Editor
+  /// des Griffbilds, auf einem Text das Fenster zum Ändern des Texts.
   bool _doubleClick(PointerDownEvent e) {
     final now = DateTime.now();
     final twice =
         now.difference(_lastDown) < const Duration(milliseconds: 450) && (e.localPosition - _lastDownAt).distance < 14;
     _lastDown = twice ? DateTime(0) : now;
     _lastDownAt = e.localPosition;
-    if (!twice || widget.onDiagram == null || e.buttons & kSecondaryMouseButton != 0) return false;
+    if (!twice || e.buttons & kSecondaryMouseButton != 0) return false;
     final at = _pagePoint(e.localPosition);
     if (at == null) return false;
     final (i, p) = at;
-    for (final h in widget.pages[i].handles) {
-      if (h.hotspot && h.contains(p.dx, p.dy, slop: 0.3)) {
-        final cb = widget.onDiagram!;
-        final track = h.ref.track ?? 0, name = h.label;
-        // Erst nach dem Klick öffnen (sonst landet das Loslassen im Fenster)
-        WidgetsBinding.instance.addPostFrameCallback((_) => cb(track, name));
+    final handles = widget.pages[i].handles;
+    final onDiagram = widget.onDiagram, onText = widget.onText;
+    if (onDiagram != null) {
+      for (final h in handles) {
+        if (h.hotspot && h.contains(p.dx, p.dy, slop: 0.3)) {
+          final track = h.ref.track ?? 0, name = h.label;
+          _infoTimer?.cancel();
+          _doubledAt = now;
+          // Erst nach dem Klick öffnen (sonst landet das Loslassen im Fenster)
+          WidgetsBinding.instance.addPostFrameCallback((_) => onDiagram(track, name));
+          WidgetsBinding.instance.scheduleFrame();
+          return true;
+        }
+      }
+    }
+    if (onText != null) {
+      // Oben liegende zuerst (zuletzt gezeichnet)
+      for (final h in handles.reversed) {
+        if (h.hotspot || core.ScoreEditor.textKindOf(h.ref) == null) continue;
+        if (!h.contains(p.dx, p.dy, slop: 0.2)) continue;
+        final ref = h.ref, pos = e.position;
+        _infoTimer?.cancel();
+        _doubledAt = now;
+        WidgetsBinding.instance.addPostFrameCallback((_) => onText(ref, pos));
+        WidgetsBinding.instance.scheduleFrame();
         return true;
       }
     }
@@ -2786,12 +2843,16 @@ class _PagesViewerState extends State<_PagesViewer> with SingleTickerProviderSta
   void _onTapUp(TapUpDetails d) {
     _focus.requestFocus();
     if (widget.layout != null) return;
+    if (DateTime.now().difference(_doubledAt) < const Duration(milliseconds: 700)) return;
     final pp = _pagePoint(d.localPosition);
     if (pp != null && widget.onEditInfo != null) {
       final (i, pt) = pp;
       for (final h in widget.pages[i].handles) {
         if (h.ref.bar == null && _infoKeys.contains(h.ref.key) && h.contains(pt.dx, pt.dy, slop: 0.2)) {
-          widget.onEditInfo!();
+          // Kurz warten: ein Doppelklick ändert den Text direkt
+          final cb = widget.onEditInfo!;
+          _infoTimer?.cancel();
+          _infoTimer = Timer(const Duration(milliseconds: 460), cb);
           return;
         }
       }

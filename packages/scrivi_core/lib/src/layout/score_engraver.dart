@@ -39,7 +39,9 @@ class ScoreEngraver {
   /// Abstand zwischen zwei Zeilen der Partitur (grösser als bei einer Spur).
   double get systemGap => options.systemGap * 5 / 3;
 
-  static const _nameSize = 1.35;
+  /// Namen der Spuren links (Seite einrichten → Texte).
+  late final TextStyleSp _nameStyle = score.pageSetup.styleOf('trackNames');
+  double get _nameSize => _nameStyle.size;
 
   late final List<Engraver> _engs;
   final _slots = <List<_Slot>>[];
@@ -135,7 +137,10 @@ class ScoreEngraver {
   double _namesWidth(bool first) {
     var w = 0.0;
     for (final e in _engs) {
-      w = math.max(w, measurer.width(_name(e, first), TextRole.credit, _nameSize));
+      w = math.max(
+        w,
+        measurer.width(_name(e, first), TextRole.credit, _nameSize, bold: _nameStyle.bold, italic: _nameStyle.italic),
+      );
     }
     // Platz für die Klammern links der Zeile
     final braces = _engs.any((e) => _braceBase(e._track) != null);
@@ -391,7 +396,17 @@ class ScoreEngraver {
     void name(String t, double mid) {
       if (t.isEmpty) return;
       page.items.add(
-        TextItem(t, nameRight, mid + _nameSize * 0.35, TextRole.credit, _nameSize, align: TextAlign.right),
+        TextItem(
+          t,
+          nameRight,
+          mid + _nameSize * 0.35,
+          TextRole.credit,
+          _nameSize,
+          align: TextAlign.right,
+          bold: _nameStyle.bold,
+          italic: _nameStyle.italic,
+          underline: _nameStyle.underline,
+        ),
       );
     }
 

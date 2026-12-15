@@ -6,6 +6,7 @@ import '../model/fraction.dart';
 import '../model/pitch.dart';
 import '../model/chord_library.dart';
 import '../model/score.dart';
+import '../model/text_look.dart';
 import '../render/display.dart' show LayoutRef;
 import 'patterns.dart';
 
@@ -1850,6 +1851,158 @@ class ScoreEditor {
       beats[ref.beat!] = beats[ref.beat!].copyWith(nudges: put(beats[ref.beat!].nudges));
     }
     _done();
+  }
+
+  // ───────────────────────── Aussehen und Inhalt der Texte ─────────────────────────
+
+  /// Textart eines Elements (Schlüssel aus [textKinds]); null = kein Text.
+  static String? textKindOf(LayoutRef ref) {
+    const head = {'title', 'subtitle', 'artist', 'album', 'credits', 'tabber', 'instructions', 'copyright', 'part'};
+    if (ref.bar == null) return head.contains(ref.key) ? ref.key : null;
+    if (ref.beat == null) return ref.key == 'section' || ref.key == 'tempo' ? ref.key : null;
+    return const {'chord', 'text', 'lyrics'}.contains(ref.key) ? ref.key : null;
+  }
+
+  /// Gilt das Aussehen nur für dieses eine Element? (Kopf und Fuss gibt es nur einmal: dort gilt
+  /// es für die Textart.)
+  static bool ownLook(LayoutRef ref) => ref.bar != null && textKindOf(ref) != null;
+
+  /// Eigene Angaben eines Elements (im Kopf: die der Textart).
+  TextLook lookOf(LayoutRef ref) {
+    final kind = textKindOf(ref);
+    if (kind == null) return TextLook.none;
+    if (ref.bar == null) return _score.pageSetup.lookOf(kind);
+    if (ref.beat == null) {
+      return ref.bar! < _score.masterBars.length
+          ? _score.masterBars[ref.bar!].looks[kind] ?? TextLook.none
+          : TextLook.none;
+    }
+    return _beatAt(ref)?.looks[kind] ?? TextLook.none;
+  }
+
+  /// Aussehen eines einzelnen Elements setzen (leer = wie die Textart).
+  void setLook(LayoutRef ref, TextLook look, {bool joinUndo = false}) {
+    final kind = textKindOf(ref);
+    if (kind == null || lookOf(ref) == look) return;
+    if (ref.bar == null) {
+      setTextLook(kind, look, joinUndo: joinUndo);
+      return;
+    }
+    Map<String, TextLook> put(Map<String, TextLook> m) => {
+      for (final e in m.entries)
+        if (e.key != kind) e.key: e.value,
+      if (!look.isEmpty) kind: look,
+    };
+    if (ref.beat == null) {
+      if (ref.bar! >= _score.masterBars.length) return;
+      if (!joinUndo || _undo.isEmpty) _begin();
+      final mb = _score.masterBars[ref.bar!];
+      _score.masterBars[ref.bar!] = mb.copyWith(looks: put(mb.looks));
+    } else {
+      if (_beatAt(ref) == null) return;
+      if (!joinUndo || _undo.isEmpty) _begin();
+      final beats = _score.tracks[ref.track ?? track].bars[ref.bar!].voices[ref.voice ?? 0].beats;
+      beats[ref.beat!] = beats[ref.beat!].copyWith(looks: put(beats[ref.beat!].looks));
+    }
+    _done();
+  }
+
+  /// Aussehen einer ganzen Textart (Seite einrichten → Texte).
+  void setTextLook(String kind, TextLook look, {bool joinUndo = false}) {
+    if (_score.pageSetup.lookOf(kind) == look) return;
+    setPageSetup(_score.pageSetup.withLook(kind, look), joinUndo: joinUndo);
+  }
+
+  /// Alle eigenen Angaben an einzelnen Elementen weg (Akkorde, Texte, Liedtext, Formteile, Tempo).
+  void clearElementLooks() {
+    bool any =
+        _score.masterBars.any((m) => m.looks.isNotEmpty) ||
+        _score.tracks.any((t) => t.bars.any((b) => b.voices.any((v) => v.beats.any((x) => x.looks.isNotEmpty))));
+    if (!any) return;
+    _begin();
+    for (var i = 0; i < _score.masterBars.length; i++) {
+      if (_score.masterBars[i].looks.isNotEmpty) _score.masterBars[i] = _score.masterBars[i].copyWith(looks: const {});
+    }
+    for (final t in _score.tracks) {
+      for (final b in t.bars) {
+        for (final v in b.voices) {
+          for (var i = 0; i < v.beats.length; i++) {
+            if (v.beats[i].looks.isNotEmpty) v.beats[i] = v.beats[i].copyWith(looks: const {});
+          }
+        }
+      }
+    }
+    _done();
+  }
+
+  /// Text eines Elements, wie man ihn ändern kann (null = lässt sich hier nicht ändern).
+  String? textOf(LayoutRef ref) {
+    final i = _score.info;
+    if (ref.bar == null) {
+      return switch (ref.key) {
+        'title' => i.title,
+        'subtitle' => i.subtitle,
+        'artist' => i.artist,
+        'album' => i.album,
+        'instructions' => i.instructions,
+        'copyright' => i.copyright,
+        'tabber' => i.tabber,
+        'part' => (ref.track ?? track) < _score.tracks.length ? _score.tracks[ref.track ?? track].name : null,
+        _ => null,
+      };
+    }
+    if (ref.beat == null) {
+      if (ref.key != 'section' || ref.bar! >= _score.masterBars.length) return null;
+      return _score.masterBars[ref.bar!].section?.label ?? '';
+    }
+    final b = _beatAt(ref);
+    if (b == null) return null;
+    return switch (ref.key) {
+      'chord' => b.chordId == null ? '' : (_score.tracks[ref.track ?? track].chords[b.chordId!]?.name ?? ''),
+      'text' => b.text ?? '',
+      'lyrics' => b.lyrics.isEmpty ? '' : b.lyrics.first,
+      _ => null,
+    };
+  }
+
+  /// Text eines Elements ändern (Kopf und Fuss, Formteil, Akkord, Text, Liedtext der ersten Strophe).
+  /// Bei Zeichen an Schlägen geht der Cursor dorthin.
+  void setTextOf(LayoutRef ref, String text) {
+    if (textOf(ref) == null || textOf(ref) == text) return;
+    final i = _score.info;
+    if (ref.bar == null) {
+      if (ref.key == 'part') {
+        setTrackInfo(ref.track ?? track, name: text.trim());
+        return;
+      }
+      setScoreInfo(switch (ref.key) {
+        'title' => i.copyWith(title: text.trim()),
+        'subtitle' => i.copyWith(subtitle: text.trim()),
+        'artist' => i.copyWith(artist: text.trim()),
+        'album' => i.copyWith(album: text.trim()),
+        'instructions' => i.copyWith(instructions: text.trim()),
+        'copyright' => i.copyWith(copyright: text.trim()),
+        _ => i.copyWith(tabber: text.trim()),
+      });
+      return;
+    }
+    if (ref.beat == null) {
+      cursor = cursor.copyWith(bar: ref.bar!, beat: 0);
+      setSection(text);
+      return;
+    }
+    track = ref.track ?? track;
+    voice = ref.voice ?? 0;
+    cursor = cursor.copyWith(bar: ref.bar!, beat: ref.beat!);
+    anchor = null;
+    switch (ref.key) {
+      case 'chord':
+        setChord(text);
+      case 'text':
+        setText(text);
+      default:
+        setLyric(text);
+    }
   }
 
   // ───────────────────────── Ausblenden ─────────────────────────
