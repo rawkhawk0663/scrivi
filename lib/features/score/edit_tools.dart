@@ -4,6 +4,7 @@ import 'package:scrivi_core/scrivi_core.dart' as core;
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import 'tools.dart' show ToolGlyph;
 
 // ───────────────────────── Dialoge ─────────────────────────
 
@@ -133,6 +134,86 @@ Future<core.TimeSignature?> askTimeSignature(BuildContext context, core.TimeSign
       ),
     ),
   ).whenComplete(beats.dispose);
+}
+
+/// Auftakt abfragen: Länge in Schlägen der Taktart; `(null,)` = ganzer Takt.
+Future<(core.Fraction?,)?> askPartial(BuildContext context, core.MasterBar bar) {
+  final ts = bar.time;
+  final n = ts.beats;
+  return showDialog<(core.Fraction?,)>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(tr('Auftakt', 'Pickup')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr(
+              'Wie lang ist dieser Takt? Die Noten des Auftakts stehen am Ende des Takts.',
+              'How long is this bar? The pickup notes sit at the end of the bar.',
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var k = 1; k < n; k++)
+                ChoiceChip(
+                  label: Text('$k/${ts.beatType}'),
+                  selected: bar.partial == core.Fraction(k, ts.beatType),
+                  onSelected: (_) => Navigator.pop(context, (core.Fraction(k, ts.beatType),)),
+                ),
+              ChoiceChip(
+                label: Text(tr('Ganzer Takt', 'Full bar')),
+                selected: bar.partial == null,
+                onSelected: (_) => Navigator.pop(context, (null,)),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Abbrechen', 'Cancel')))],
+    ),
+  );
+}
+
+/// Schlüssel abfragen (ab dem Takt am Cursor bis zum nächsten Wechsel).
+Future<core.Clef?> askClef(BuildContext context, core.Clef current) {
+  final options = [
+    (core.Clef.treble, '\uE050', tr('Violinschlüssel', 'Treble clef')),
+    (core.Clef.treble8vb, '\uE052', tr('Violinschlüssel mit 8 (Gitarre)', 'Treble clef with 8 (guitar)')),
+    (core.Clef.bass, '\uE062', tr('Bassschlüssel', 'Bass clef')),
+    (core.Clef.alto, '\uE05C', tr('Altschlüssel (Bratsche)', 'Alto clef (viola)')),
+    (core.Clef.tenor, '\uE05C', tr('Tenorschlüssel', 'Tenor clef')),
+  ];
+  return showDialog<core.Clef>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(tr('Schlüssel ab diesem Takt', 'Clef from this bar')),
+      children: [
+        for (final (clef, glyph, name) in options)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, clef),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 36,
+                  height: 40,
+                  child: Center(
+                    child: ToolGlyph(text: glyph, size: 26, color: Theme.of(context).colorScheme.onSurface),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(name)),
+                if (clef == current) const Icon(Icons.check_rounded, size: 18),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Tonart abfragen (Dur, nach Vorzeichen geordnet).

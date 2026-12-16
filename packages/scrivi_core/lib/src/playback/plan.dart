@@ -191,11 +191,12 @@ class PlaybackPlan {
   factory PlaybackPlan.build(Score score, {double tempoFactor = 1}) {
     final order = playOrder(score);
     final bars = <PlayBar>[];
+    final ramps = _Ramps(score);
     var t = 0.0;
     for (final b in order) {
       final mb = score.masterBars[b];
-      final len = mb.time.length.toDouble();
-      final segs = _segments(score, b, len, tempoFactor);
+      final len = mb.length.toDouble();
+      final segs = ramps.apply(b, len, _segments(score, b, len, tempoFactor));
       final pb = PlayBar(b, t, len, segs, swing: mb.swing && mb.time.beatType == 4);
       bars.add(pb);
       t = pb.end;
@@ -314,9 +315,28 @@ class PlaybackPlan {
       return 240 / (quarterBpm * factor);
     }
 
+    // „a tempo“: das Tempo der letzten gewöhnlichen Angabe davor
+    final tempos = <TempoMark>[];
+    TempoMark? lastPlain;
+    for (final t in score.tempos) {
+      if (t.aTempo && lastPlain != null) {
+        tempos.add(
+          TempoMark(
+            bar: t.bar,
+            position: t.position,
+            bpm: lastPlain.bpm,
+            unit: lastPlain.unit,
+            dotted: lastPlain.dotted,
+          ),
+        );
+      } else {
+        tempos.add(t);
+        if (!t.aTempo) lastPlain = t;
+      }
+    }
     TempoMark? current;
     final inside = <TempoMark>[];
-    for (final t in score.tempos) {
+    for (final t in tempos) {
       if (t.bar < bar || (t.bar == bar && t.position <= 0)) {
         current = t;
       } else if (t.bar == bar) {
@@ -336,9 +356,14 @@ class PlaybackPlan {
       final ts = score.masterBars[pb.bar].time;
       // Zusammengesetzte Taktarten: punktierte Viertel als Schlag
       final step = ts.compound ? 3 / ts.beatType : 1 / ts.beatType;
-      final count = (pb.length / step).round();
-      for (var k = 0; k < count; k++) {
-        out.add(Click(pb.start + pb.secondsAt(k * step), accent: k == 0));
+      // Auftakt: die Schläge liegen so, als fehlte der Anfang des Takts (keine Betonung)
+      final full = ts.length.toDouble();
+      final off = pb.length < full - 1e-9 ? full - pb.length : 0.0;
+      final first = (off / step - 1e-9).ceil();
+      final count = (full / step).round();
+      for (var k = first; k < count; k++) {
+        final at = k * step - off;
+        if (at < pb.length - 1e-9) out.add(Click(pb.start + pb.secondsAt(at), accent: k == 0));
       }
     }
     return out;
@@ -348,7 +373,8 @@ class PlaybackPlan {
   List<Click> countIn(PlayBar pb) {
     final ts = score.masterBars[pb.bar].time;
     final step = ts.compound ? 3 / ts.beatType : 1 / ts.beatType;
-    final count = math.max(1, (pb.length / step).round());
+    // Ein ganzer Takt der Taktart, auch vor einem Auftakt
+    final count = math.max(1, (ts.length.toDouble() / step).round());
     final spb = pb.segments.first.$2 * step;
     return [for (var k = 0; k < count; k++) Click(-(count - k) * spb, accent: k == 0)];
   }
@@ -583,6 +609,74 @@ class PlaybackPlan {
           break;
         }
       }
+    }
+    return out;
+  }
+}
+
+/// rit. und accel.: Faktor des Tempos an jeder Stelle des Stücks (in der Reihenfolge der Takte).
+class _Ramps {
+  _Ramps(this.score) {
+    var x = 0.0;
+    for (final mb in score.masterBars) {
+      _starts.add(x);
+      x += mb.length.toDouble();
+    }
+    _starts.add(x);
+    for (final r in score.ramps) {
+      if (r.bar >= score.masterBars.length) continue;
+      final a = _abs(r.bar, r.position);
+      final e = _abs(math.min(r.endBar, score.masterBars.length - 1), r.endPosition);
+      _spans.add((a, math.max(a, e), r.factor));
+    }
+    _spans.sort((p, q) => p.$1.compareTo(q.$1));
+    for (final t in score.tempos) {
+      if (t.bar < score.masterBars.length) _marks.add(_abs(t.bar, t.position));
+    }
+  }
+
+  final Score score;
+  final _starts = <double>[];
+  final _spans = <(double, double, double)>[];
+  final _marks = <double>[];
+
+  /// Stelle im Stück (ganze Noten ab Anfang) zu Takt [bar] und Anteil [frac] des Takts.
+  double _abs(int bar, double frac) => _starts[bar] + frac.clamp(0.0, 1.0) * (_starts[bar + 1] - _starts[bar]);
+
+  /// Tempo-Faktor an der Stelle [x]; eine Tempoangabe nach dem Beginn hebt ein rit./accel. auf.
+  double factorAt(double x) {
+    var f = 1.0;
+    for (final (a, e, factor) in _spans) {
+      if (x < a) break;
+      if (_marks.any((m) => m > a + 1e-9 && m <= x + 1e-9)) continue;
+      final p = e <= a ? 1.0 : ((x - a) / (e - a)).clamp(0.0, 1.0);
+      f *= 1 + (factor - 1) * p;
+    }
+    return f;
+  }
+
+  /// Abschnitte eines Takts mit den Faktoren verfeinern (Schritte von einer Sechzehntel).
+  List<(double, double)> apply(int bar, double len, List<(double, double)> segs) {
+    if (_spans.isEmpty) return segs;
+    final x0 = _starts[bar];
+    if (factorAt(x0) == 1 && factorAt(x0 + len) == 1 && !_spans.any((s) => s.$1 < x0 + len && s.$2 > x0)) {
+      return segs;
+    }
+    const step = 1 / 16;
+    final points = <double>{for (final s in segs) s.$1};
+    for (var p = 0.0; p < len - 1e-9; p += step) {
+      points.add(p);
+    }
+    final sorted = points.toList()..sort();
+    final out = <(double, double)>[];
+    for (var i = 0; i < sorted.length; i++) {
+      final at = sorted[i];
+      final next = i + 1 < sorted.length ? sorted[i + 1] : len;
+      var spw = segs.first.$2;
+      for (final s in segs) {
+        if (s.$1 <= at + 1e-9) spw = s.$2;
+      }
+      out.add((at, spw / factorAt(x0 + (at + next) / 2)));
     }
     return out;
   }

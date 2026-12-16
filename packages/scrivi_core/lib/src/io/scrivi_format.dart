@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../model/fraction.dart';
 import '../model/pitch.dart';
 import '../model/score.dart';
 import '../model/text_look.dart';
@@ -52,6 +53,7 @@ class ScriviFormat {
     'version': version,
     'info': _info(s.info),
     'tempos': [for (final t in s.tempos) _tempo(t)],
+    'ramps': s.ramps.isEmpty ? null : [for (final r in s.ramps) _ramp(r)],
     'reverb': s.reverb == Score.defaultReverb ? null : s.reverb,
     'master': s.masterVolume == Score.defaultMaster ? null : s.masterVolume,
     'chordStyle': s.chordStyle.isStandard ? null : s.chordStyle.toJson(),
@@ -98,11 +100,22 @@ class ScriviFormat {
     'unit': t.unit == NoteValue.quarter ? null : t.unit.name,
     'dotted': t.dotted,
     'hidden': !t.visible,
+    'aTempo': t.aTempo,
+  });
+
+  static Map<String, dynamic> _ramp(TempoRamp r) => _compact({
+    'bar': r.bar,
+    'position': r.position == 0 ? null : _r(r.position),
+    'endBar': r.endBar,
+    'endPosition': r.endPosition == 1 ? null : _r(r.endPosition),
+    'factor': _r(r.factor),
+    'text': r.text,
   });
 
   static Map<String, dynamic> _masterBar(MasterBar m) => _compact({
     'time': '${m.time.beats}/${m.time.beatType}${m.time.common ? 'c' : ''}',
     'key': m.key.fifths == 0 && !m.key.minor ? null : '${m.key.fifths}${m.key.minor ? 'm' : ''}',
+    'partial': m.partial?.toString(),
     'repeatStart': m.repeatStart,
     'repeatEnd': m.repeatEnd == 0 ? null : m.repeatEnd,
     'endings': (m.endings.toList()..sort()),
@@ -353,6 +366,18 @@ class ScriviFormat {
             unit: _enum(NoteValue.values, t['unit'], NoteValue.quarter),
             dotted: _bool(t['dotted']),
             visible: !_bool(t['hidden']),
+            aTempo: _bool(t['aTempo']),
+          ),
+      ],
+      ramps: [
+        for (final r in _list(j['ramps']).map(_map))
+          TempoRamp(
+            bar: _int(r['bar']),
+            position: _double(r['position']).clamp(0.0, 1.0),
+            endBar: _int(r['endBar']),
+            endPosition: _double(r['endPosition'], 1).clamp(0.0, 1.0),
+            factor: _double(r['factor'], 0.75).clamp(0.2, 4.0),
+            text: _str(r['text']),
           ),
       ],
       masterBars: [for (final m in _list(j['masterBars']).map(_map)) _readMasterBar(m)],
@@ -369,6 +394,7 @@ class ScriviFormat {
           ? const TimeSignature(4, 4)
           : TimeSignature(int.parse(time[1]!), int.parse(time[2]!), common: time[3] == 'c'),
       key: key == null ? const KeySignature(0) : KeySignature(int.parse(key[1]!), minor: key[2] == 'm'),
+      partial: _fraction(m['partial']),
       repeatStart: _bool(m['repeatStart']),
       repeatEnd: _int(m['repeatEnd']),
       endings: {for (final e in _list(m['endings'])) _int(e)},
@@ -393,6 +419,15 @@ class ScriviFormat {
           if (Direction.values.any((x) => x.name == d)) _enum(Direction.values, d, Direction.fine),
       },
     );
+  }
+
+  /// Bruch als Text „3/8“ (null bei fehlender oder ungültiger Angabe).
+  static Fraction? _fraction(Object? v) {
+    final m = RegExp(r'^(\d+)(?:/(\d+))?$').firstMatch(_str(v));
+    if (m == null) return null;
+    final d = int.parse(m[2] ?? '1');
+    if (d == 0 || int.parse(m[1]!) == 0) return null;
+    return Fraction(int.parse(m[1]!), d);
   }
 
   static TrackMix _readMix(Map<String, dynamic> m) => TrackMix(

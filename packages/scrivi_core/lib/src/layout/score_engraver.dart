@@ -90,7 +90,7 @@ class ScoreEngraver {
         for (final m in ms)
           for (final c in m.cols) c.onset,
       }.toList()..sort((a, b) => a.compareTo(b));
-      final end = ms.first.mb.time.length;
+      final end = ms.first.mb.length;
       final slots = <_Slot>[];
       for (var k = 0; k < onsets.length; k++) {
         final slot = _Slot(onsets[k]);
@@ -113,8 +113,7 @@ class ScoreEngraver {
       var change = 0.0;
       for (var k = 0; k < ms.length; k++) {
         final e = _engs[k], m = ms[k];
-        final w =
-            (m.keyChange ? e._keyWidth(e._keyOf(m.mb)) + 0.4 : 0.0) + (m.timeChange ? e._timeWidth(m.mb.time) : 0.0);
+        final w = e._changeWidth(m);
         change = math.max(change, w);
       }
       _changeW.add(change);

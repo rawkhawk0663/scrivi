@@ -763,7 +763,7 @@ class _RulerPainter extends CustomPainter {
       if (b % step == 0 || b == cursorBar) {
         _text(
           canvas,
-          '${b + 1}',
+          '${d.score.barNumber(b)}',
           Offset(x + 3, 1),
           TextStyle(
             fontSize: 10.5,

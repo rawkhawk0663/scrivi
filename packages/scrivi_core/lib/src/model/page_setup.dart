@@ -21,6 +21,7 @@ class PageSetup {
     this.fontScales = const {},
     this.hideEmpty = false,
     this.fillPages = false,
+    this.multiRests = true,
     this.musicFont = 'bravura',
     this.textLooks = const {},
   });
@@ -67,6 +68,9 @@ class PageSetup {
 
   /// Partitur: Spuren, die in einer Zeile nichts zu spielen haben, weglassen (nicht in der ersten Zeile).
   final bool hideEmpty;
+
+  /// Einzelstimmen (Stück mit mehreren Spuren): leere Takte hintereinander als ein Balken mit Zahl.
+  final bool multiRests;
 
   /// Papierformat: 'a4', 'letter' oder 'a3'.
   final String paper;
@@ -170,6 +174,7 @@ class PageSetup {
     Map<String, double>? fontScales,
     bool? hideEmpty,
     bool? fillPages,
+    bool? multiRests,
     String? musicFont,
     Map<String, TextLook>? textLooks,
   }) => PageSetup(
@@ -189,6 +194,7 @@ class PageSetup {
     fontScales: fontScales ?? this.fontScales,
     hideEmpty: hideEmpty ?? this.hideEmpty,
     fillPages: fillPages ?? this.fillPages,
+    multiRests: multiRests ?? this.multiRests,
     musicFont: musicFont ?? this.musicFont,
     textLooks: textLooks ?? this.textLooks,
   );
@@ -213,6 +219,7 @@ class PageSetup {
       if (pageNumbers != 0) 'pageNumbers': pageNumbers,
       if (hideEmpty) 'hideEmpty': true,
       if (fillPages) 'fillPages': true,
+      if (!multiRests) 'multiRests': false,
       if (musicFont != d.musicFont) 'musicFont': musicFont,
       if (fonts.isNotEmpty) 'fonts': {...fonts},
       if (fontScales.isNotEmpty) 'fontSizes': {for (final e in fontScales.entries) e.key: _r(e.value)},
@@ -248,6 +255,7 @@ class PageSetup {
       pageNumbers: whole('pageNumbers', 3),
       hideEmpty: j['hideEmpty'] == true,
       fillPages: j['fillPages'] == true,
+      multiRests: j['multiRests'] != false,
       musicFont: musicFonts.contains(j['musicFont']) ? j['musicFont'] as String : d.musicFont,
       fonts: {
         if (j['fonts'] case final Map f)

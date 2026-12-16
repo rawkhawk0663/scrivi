@@ -39,6 +39,7 @@ class LayoutOptions {
     this.barNumbers = 0,
     this.pageNumbers = 0,
     this.showHidden = false,
+    this.keepBar,
   });
 
   /// Seite nach den Einstellungen des Stücks (Papier, Ränder, Notengrösse, Abstände);
@@ -68,8 +69,12 @@ class LayoutOptions {
       barNumbers: p.barNumbers,
       pageNumbers: p.pageNumbers,
       showHidden: showHidden,
+      keepBar: keepBar,
     );
   }
+
+  /// Takt, der nie in einer Mehrtaktpause verschwindet (am Bildschirm: der Takt mit dem Cursor).
+  final int? keepBar;
 
   /// Ausgeblendete Elemente grau zeigen (am Bildschirm); ohne fehlen sie ganz (Drucken, Exportieren).
   final bool showHidden;
@@ -132,8 +137,11 @@ class LayoutOptions {
 
 /// Ergebnis des Notensatzes: die Seiten.
 class ScoreLayout {
-  ScoreLayout(this.pages);
+  ScoreLayout(this.pages, {this.multiRests = const []});
   final List<PageDisplay> pages;
+
+  /// Zu Mehrtaktpausen zusammengefasste Takte (erster, letzter).
+  final List<(int, int)> multiRests;
 }
 
 // Linienstärken aus der Schrift (Linienabstände).
@@ -271,8 +279,20 @@ class _Meas {
   bool keyChange = false;
   bool timeChange = false;
 
+  /// Schlüsselwechsel am Anfang dieses Takts (nicht am Zeilenanfang gezeichnet, dort steht ohnehin der Schlüssel).
+  bool clefChange = false;
+
   /// Wiederholungszeichen statt Noten (siehe [Bar.simile]).
   int simile = 0;
+
+  /// Mehrtaktpause: so viele leere Takte ab [index] in einem (1 = gewöhnlicher Takt).
+  int count = 1;
+
+  /// Letzter Takt, den dieser Takt zeigt.
+  int get lastIndex => index + count - 1;
+
+  /// Taktart-Grundlage des letzten gezeigten Takts (Taktstrich, Wiederholung am Ende).
+  late MasterBar lastMb = mb;
   double padL = 1.1;
   double padR = 0.5;
   double x = 0;
@@ -385,6 +405,7 @@ class Engraver {
   void _build() {
     KeySignature? prevKey;
     TimeSignature? prevTime;
+    Clef? prevClef;
     final seqs = <int, List<_Ev>>{};
     for (var i = 0; i < score.masterBars.length; i++) {
       final mb = score.masterBars[i];
@@ -395,8 +416,10 @@ class Engraver {
       // Ohne Notenzeile gibt es keine Tonart.
       m.keyChange = !_tabOnly && prevKey != null && prevKey != _keyOf(mb);
       m.timeChange = prevTime != null && prevTime != mb.time;
+      m.clefChange = !_tabOnly && prevClef != null && prevClef != full.clef;
       prevKey = _keyOf(mb);
       prevTime = mb.time;
+      prevClef = full.clef;
       final cols = <Fraction, _Col>{};
       final shown = bar.shownVoiceCount;
       for (var v = 0; v < shown; v++) {
@@ -421,7 +444,7 @@ class Engraver {
         }
         if (list.length == 1 &&
             list.first.isRest &&
-            (list.first.beat.duration.length >= mb.time.length || list.first.value == NoteValue.whole)) {
+            (list.first.beat.duration.length >= mb.length || list.first.value == NoteValue.whole)) {
           list.first.fullBarRest = true;
         }
         m.voices.add(list);
@@ -439,9 +462,83 @@ class Engraver {
       _linkSlurs(seq);
     }
     _markDynamics(seqs[0] ?? const []);
+    if (_multiRestsOn) _mergeRests();
     for (final m in _measures) {
       _spaceMeasure(m);
     }
+  }
+
+  /// Mehrtaktpausen nur in Einzelstimmen (Stück mit mehreren Spuren), nicht in der Endlos-Ansicht.
+  bool get _multiRestsOn => !_inScore && !options.endless && score.tracks.length > 1 && score.pageSetup.multiRests;
+
+  final _multiRests = <(int, int)>[];
+
+  /// Takt ohne Töne und ohne Zeichen, der in einer Mehrtaktpause aufgehen darf.
+  bool _plainRest(_Meas m) {
+    if (m.simile != 0 || m.index == options.keepBar) return false;
+    final mb = m.mb;
+    if (mb.endings.isNotEmpty || mb.directions.isNotEmpty || mb.hasRepeatEnd || mb.doubleBar || mb.freeTime) {
+      return false;
+    }
+    if (score.ramps.any((r) => m.index >= r.bar && m.index <= r.endBar)) return false;
+    for (final v in m.voices) {
+      for (final ev in v) {
+        final b = ev.beat;
+        if (!ev.isRest ||
+            b.chordId != null ||
+            b.text != null ||
+            b.lyrics.isNotEmpty ||
+            b.fermata ||
+            b.hairpin != Hairpin.none ||
+            b.pedal != 0 ||
+            b.ottava != 0 ||
+            b.slur != 0 ||
+            b.hidden.contains('rest')) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /// Darf [m] an den Takt davor angehängt werden (nichts beginnt neu)?
+  bool _continuesRest(_Meas m) =>
+      !m.keyChange &&
+      !m.timeChange &&
+      !m.clefChange &&
+      !m.mb.repeatStart &&
+      m.mb.section == null &&
+      m.mb.swing == score.masterBars[m.index - 1].swing &&
+      !score.tempos.any((t) => t.bar == m.index) &&
+      score.breakAt(_view, m.index - 1) < 1;
+
+  /// Leere Takte hintereinander zu einem Takt mit Balken und Zahl zusammenfassen.
+  void _mergeRests() {
+    final out = <_Meas>[];
+    var i = 0;
+    while (i < _measures.length) {
+      final m = _measures[i];
+      var n = 1;
+      if (_plainRest(m)) {
+        while (i + n < _measures.length && _plainRest(_measures[i + n]) && _continuesRest(_measures[i + n])) {
+          n++;
+        }
+      }
+      if (n >= 2) {
+        m
+          ..count = n
+          ..lastMb = _measures[i + n - 1].mb
+          ..voices.clear()
+          ..cols.clear()
+          ..beams.clear();
+        _multiRests.add((m.index, m.lastIndex));
+      }
+      out.add(m);
+      i += n;
+    }
+    _measures
+      ..clear()
+      ..addAll(out);
   }
 
   int _topDiatonic(Clef c) => switch (c) {
@@ -735,7 +832,7 @@ class Engraver {
   }
 
   void _spaceMeasure(_Meas m) {
-    final end = m.mb.time.length;
+    final end = m.mb.length;
     for (var k = 0; k < m.cols.length; k++) {
       final c = m.cols[k];
       final next = k + 1 < m.cols.length ? m.cols[k + 1].onset : end;
@@ -826,20 +923,30 @@ class Engraver {
     return w;
   }
 
+  /// Breite der Wechsel am Anfang eines Takts mitten in der Zeile (Schlüssel, Tonart, Taktart).
+  double _changeWidth(_Meas m) =>
+      (m.clefChange ? _clefChangeWidth : 0) +
+      (m.keyChange ? _keyWidth(_keyOf(m.mb)) + 0.4 : 0) +
+      (m.timeChange ? _timeWidth(m.mb.time) : 0);
+
+  static const _clefChangeWidth = 2.6;
+
+  /// Federbreite eines Takts ohne Schläge (Mehrtaktpausen etwas breiter).
+  double _emptyW(_Meas m) => !m.empty ? 0 : (m.count > 1 ? 10 : 6);
+
   double _measureNatural(_Meas m, bool atStart) {
     var w = m.padL + m.padR + m.colSum;
-    if (m.empty) w += 6;
-    if (!atStart) {
-      if (m.keyChange) w += _keyWidth(_keyOf(m.mb)) + 0.4;
-      if (m.timeChange) w += _timeWidth(m.mb.time);
-    }
+    w += _emptyW(m);
+    if (!atStart) w += _changeWidth(m);
     return w;
   }
 
   List<_System> _breakSystems() {
     final avail = options.contentWidth;
     final systems = <_System>[];
-    final hint = options.barsPerLine > 0 ? [options.barsPerLine] : (options.useLayoutHint ? _track.layoutHint : null);
+    final hint = options.barsPerLine > 0
+        ? [options.barsPerLine]
+        : (options.useLayoutHint && _multiRests.isEmpty ? _track.layoutHint : null);
     var i = 0;
     var hintIndex = 0;
     while (i < _measures.length) {
@@ -857,16 +964,16 @@ class Engraver {
         count = math.min(count, _measures.length - i);
         // Von Hand gesetzte Umbrüche gehen vor
         for (var k = 0; k < count; k++) {
-          if (score.breakAt(_view, _measures[i + k].index) >= 1) {
+          if (score.breakAt(_view, _measures[i + k].lastIndex) >= 1) {
             count = k + 1;
             break;
           }
         }
-        while (i + count < _measures.length && score.breakAt(_view, _measures[i + count - 1].index) == -1) {
+        while (i + count < _measures.length && score.breakAt(_view, _measures[i + count - 1].lastIndex) == -1) {
           count++;
         }
         // Passt die Vorgabe nicht, weniger Takte nehmen.
-        while (count > 1 && score.breakAt(_view, _measures[i + count - 2].index) != -1) {
+        while (count > 1 && score.breakAt(_view, _measures[i + count - 2].lastIndex) != -1) {
           var w = header;
           for (var k = 0; k < count; k++) {
             w += _measureNatural(_measures[i + k], k == 0);
@@ -880,11 +987,11 @@ class Engraver {
         while (i + count < _measures.length) {
           final add = _measureNatural(_measures[i + count], count == 0);
           // Zusammengehaltene Takte bleiben in der Zeile, auch wenn es eng wird
-          final keep = count > 0 && score.breakAt(_view, _measures[i + count - 1].index) == -1;
+          final keep = count > 0 && score.breakAt(_view, _measures[i + count - 1].lastIndex) == -1;
           if (count > 0 && w + add > avail && !keep) break;
           w += add;
           count++;
-          if (score.breakAt(_view, _measures[i + count - 1].index) >= 1) break; // neue Zeile von Hand
+          if (score.breakAt(_view, _measures[i + count - 1].lastIndex) >= 1) break; // neue Zeile von Hand
         }
       }
       final s = _System(_measures.sublist(i, i + count))
@@ -903,7 +1010,7 @@ class Engraver {
       for (var j = 0; j < s.measures.length; j++) {
         final m = s.measures[j];
         final nat = _measureNatural(m, j == 0);
-        final cs = m.colSum + (m.empty ? 6 : 0);
+        final cs = m.colSum + _emptyW(m);
         fixed += nat - cs;
         springs += cs;
       }
@@ -919,18 +1026,13 @@ class Engraver {
         final m = s.measures[j];
         m.x = j == 0 ? s.x0 : x;
         var cx = x + m.padL;
-        if (j > 0) {
-          if (m.keyChange) cx += _keyWidth(_keyOf(m.mb)) + 0.4;
-          if (m.timeChange) cx += _timeWidth(m.mb.time);
-        }
-        m.changeW = j > 0
-            ? (m.keyChange ? _keyWidth(_keyOf(m.mb)) + 0.4 : 0) + (m.timeChange ? _timeWidth(m.mb.time) : 0)
-            : 0;
+        if (j > 0) cx += _changeWidth(m);
+        m.changeW = j > 0 ? _changeWidth(m) : 0;
         for (final c in m.cols) {
           c.x = cx + c.accW;
           cx += c.natural * factor;
         }
-        if (m.empty) cx += 6 * factor;
+        cx += _emptyW(m) * factor;
         cx += m.padR;
         m.w = cx - m.x;
         x = cx;
@@ -963,7 +1065,7 @@ class Engraver {
       prevKey = _keyOf(s.measures.last.mb);
       final height = out.bottom - out.top;
       var top = firstOnPage ? y : y + options.systemGap;
-      final pageBreak = si > 0 && score.breakAt(_view, systems[si - 1].measures.last.index) == 2;
+      final pageBreak = si > 0 && score.breakAt(_view, systems[si - 1].measures.last.lastIndex) == 2;
       if ((top + height > options.pageHeight - options.marginBottom || pageBreak) && !firstOnPage) {
         page = _newPage(options.pageWidth, options.pageHeight);
         pages.add(page);
@@ -987,7 +1089,7 @@ class Engraver {
     // Copyright unten auf der ersten Seite, Seitenzahlen
     _drawCopyright(pages.first);
     _pageNumbers(pages);
-    return ScoreLayout(pages);
+    return ScoreLayout(pages, multiRests: List.of(_multiRests));
   }
 
   /// Seiten füllen: auf jeder Seite ausser der letzten rutschen die Zeilen auseinander, bis die
@@ -1029,7 +1131,7 @@ class Engraver {
     top: top,
     bottom: top + height,
     firstBar: s.measures.first.index,
-    lastBar: s.measures.last.index,
+    lastBar: s.measures.last.lastIndex,
     staffTop: _tabOnly ? null : top - outTop,
     topDiatonic: _topDiatonic(s.measures.first.bar.clef),
     tabTop: _tab ? sb._tabTop + top - outTop : null,
@@ -1037,15 +1139,27 @@ class Engraver {
     strings: _tab ? _track.staff.stringCount : 0,
     bars: [
       for (var j = 0; j < s.measures.length; j++)
-        BarSpan(
-          s.measures[j].index,
-          j == 0 ? s.x0 + s.header : s.measures[j].x,
-          s.measures[j].x + s.measures[j].w,
-          s.measures[j].mb.time.length.toDouble(),
-          [for (final c in s.measures[j].cols) (c.onset.toDouble(), c.x + 0.6)],
-        ),
+        if (s.measures[j].count > 1)
+          // Mehrtaktpause: jeder Takt bekommt ein gleich breites Stück des Balkens
+          ..._multiSpans(s.measures[j], j == 0 ? s.x0 + s.header : s.measures[j].x)
+        else
+          BarSpan(
+            s.measures[j].index,
+            j == 0 ? s.x0 + s.header : s.measures[j].x,
+            s.measures[j].x + s.measures[j].w,
+            s.measures[j].mb.length.toDouble(),
+            [for (final c in s.measures[j].cols) (c.onset.toDouble(), c.x + 0.6)],
+          ),
     ],
   );
+
+  List<BarSpan> _multiSpans(_Meas m, double x0) {
+    final w = (m.x + m.w - x0) / m.count;
+    return [
+      for (var k = 0; k < m.count; k++)
+        BarSpan(m.index + k, x0 + k * w, x0 + (k + 1) * w, score.masterBars[m.index + k].length.toDouble(), const []),
+    ];
+  }
 
   /// Endlos-Ansicht: eine Zeile mit allen Takten, ohne Blocksatz.
   ScoreLayout _endlessLayout() {
@@ -1058,15 +1172,13 @@ class Engraver {
     for (var j = 0; j < s.measures.length; j++) {
       final m = s.measures[j];
       m.x = j == 0 ? s.x0 : x;
-      m.changeW = j > 0
-          ? (m.keyChange ? _keyWidth(_keyOf(m.mb)) + 0.4 : 0) + (m.timeChange ? _timeWidth(m.mb.time) : 0)
-          : 0;
+      m.changeW = j > 0 ? _changeWidth(m) : 0;
       var cx = x + m.padL + m.changeW;
       for (final c in m.cols) {
         c.x = cx + c.accW;
         cx += c.natural * factor;
       }
-      if (m.empty) cx += 6 * factor;
+      cx += _emptyW(m) * factor;
       cx += m.padR;
       m.w = cx - m.x;
       x = cx;
@@ -1300,12 +1412,15 @@ class Engraver {
   }
 
   /// Taktnummer zeigen? Am Zeilenanfang [lineStart] bzw. mitten in der Zeile.
-  bool _showBarNumber(int index, {required bool lineStart}) => switch (options.barNumbers) {
-    0 => lineStart && index > 0,
-    1 => (index + 1) % 5 == 0,
-    2 => index > 0,
-    _ => false,
-  };
+  bool _showBarNumber(int index, {required bool lineStart}) {
+    final n = score.barNumber(index);
+    return switch (options.barNumbers) {
+      0 => lineStart && n > 1,
+      1 => n > 0 && n % 5 == 0,
+      2 => n > 1,
+      _ => false,
+    };
+  }
 
   /// Copyright unten auf der ersten Seite (verschiebbar).
   void _drawCopyright(PageDisplay page) {
@@ -1814,12 +1929,12 @@ class _SystemBuilder {
       if (m.timeChange) _timeSig(m.mb.time, m.x + 0.3, center: mid);
     }
     if (e._topStaff && e._showBarNumber(m0.index, lineStart: true)) {
-      styled('barNumber', '${m0.index + 1}', s.x0, _tabTop - 1.0, TextRole.barNumber);
+      styled('barNumber', '${e.score.barNumber(m0.index)}', s.x0, _tabTop - 1.0, TextRole.barNumber);
     }
     for (var j = 1; j < s.measures.length; j++) {
       final m = s.measures[j];
       if (e._topStaff && e._showBarNumber(m.index, lineStart: false)) {
-        styled('barNumber', '${m.index + 1}', m.x + 0.2, _tabTop - 1.0, TextRole.barNumber);
+        styled('barNumber', '${e.score.barNumber(m.index)}', m.x + 0.2, _tabTop - 1.0, TextRole.barNumber);
       }
     }
     final rhythmBottom = _tabRhythm();
@@ -2055,7 +2170,7 @@ class _SystemBuilder {
     if (s.first || m.timeChange) _timeSig(m.mb.time, x);
     // Taktnummer über dem Schlüssel (ausser beim ersten Takt)
     if (e._topStaff && e._showBarNumber(m.index, lineStart: true)) {
-      styled('barNumber', '${m.index + 1}', s.x0, -2.2, TextRole.barNumber);
+      styled('barNumber', '${e.score.barNumber(m.index)}', s.x0, -2.2, TextRole.barNumber);
     }
   }
 
@@ -2066,11 +2181,16 @@ class _SystemBuilder {
   void _measure(_Meas m, int j) {
     // Taktnummer mitten in der Zeile (alle 5 bzw. jeder Takt)
     if (j > 0 && e._topStaff && e._showBarNumber(m.index, lineStart: false)) {
-      styled('barNumber', '${m.index + 1}', m.x + 0.2, -2.2, TextRole.barNumber);
+      styled('barNumber', '${e.score.barNumber(m.index)}', m.x + 0.2, -2.2, TextRole.barNumber);
     }
     final startX = j == 0 ? _contentStart : m.x;
     var x = startX;
     if (j > 0) {
+      if (m.clefChange) {
+        // Kleiner Schlüssel gleich nach dem Taktstrich
+        glyph(_clefGlyph(m.bar.clef), x + 0.5, _clefY(m.bar.clef), scale: 0.75);
+        x += Engraver._clefChangeWidth;
+      }
       if (m.keyChange) {
         x += 0.4;
         x += _keySig(e._keyOf(m.mb), x, m.bar.clef) + 0.4;
@@ -2085,13 +2205,28 @@ class _SystemBuilder {
     }
     // Taktlinie am Ende
     final end = m.x + m.w;
-    final isLast = m.index == e.score.masterBars.length - 1;
+    final isLast = m.lastIndex == e.score.masterBars.length - 1;
     _barline(end, 0, 4, m, isLast);
     if (m.simile != 0) {
       _simileMark(m, j, 2.0);
+    } else if (m.count > 1) {
+      _multiRest((j == 0 ? _contentStart : m.x + m.changeW) + 1, end - 1, 2.0, -1.6, m.count);
     } else if (m.empty || (m.voices.isNotEmpty && m.voices.every((v) => v.isEmpty))) {
       final mid = ((j == 0 ? _contentStart : m.x) + end) / 2;
       glyph('restWhole', mid - Glyphs.get('restWhole').right / 2, 1);
+    }
+  }
+
+  /// Mehrtaktpause: dicker Balken auf der Mittellinie [cy] mit Endstrichen, darüber die Zahl der Takte.
+  void _multiRest(double x0, double x1, double cy, double numberY, int count) {
+    add(RectItem(x0, cy - 0.5, x1 - x0, 1.0));
+    line(x0, cy - 1, x0, cy + 1, _thinT);
+    line(x1, cy - 1, x1, cy + 1, _thinT);
+    final digits = '$count'.split('');
+    var x = (x0 + x1) / 2 - digits.length * 0.9;
+    for (final d in digits) {
+      glyph('timeSig$d', x, numberY);
+      x += 1.8;
     }
   }
 
@@ -3017,7 +3152,8 @@ class _SystemBuilder {
     final tempos = e.score.tempos
         .where((t) => (t.visible || e.options.showHidden) && t.bar >= firstBar && t.bar <= lastBar)
         .toList();
-    if (e._topStaff && (sections.isNotEmpty || tempos.isNotEmpty)) {
+    final ramps = e.score.ramps.where((r) => r.bar <= lastBar && r.endBar >= firstBar).toList();
+    if (e._topStaff && (sections.isNotEmpty || tempos.isNotEmpty || ramps.isNotEmpty)) {
       final y = rowTop - 0.9;
       final ty = y;
       final tempoX = <int, double>{};
@@ -3062,6 +3198,16 @@ class _SystemBuilder {
         final y = ty + n.dy;
         _nudge = n;
         _ghost = !t.visible;
+        final tOwn = t.bar < e.score.masterBars.length ? e.score.masterBars[t.bar].looks['tempo'] : null;
+        if (t.aTempo) {
+          final w = styled('tempo', 'a tempo', x, y, TextRole.tempo, own: tOwn, italic: true, bold: false);
+          _ghost = false;
+          _nudge = Nudge.zero;
+          handles.add(
+            Engraver.handleFor(LayoutRef('tempo', bar: t.bar), 'a tempo', x, y - 1.4, x + w, y + 0.4, ax, _lineTop, n),
+          );
+          continue;
+        }
         final name = switch (t.unit) {
           NoteValue.half => 'metNoteHalfUp',
           NoteValue.eighth => 'metNote8thUp',
@@ -3077,7 +3223,6 @@ class _SystemBuilder {
           tx += 0.5;
         }
         final bpm = t.bpm == t.bpm.roundToDouble() ? t.bpm.round().toString() : t.bpm.toStringAsFixed(1);
-        final tOwn = t.bar < e.score.masterBars.length ? e.score.masterBars[t.bar].looks['tempo'] : null;
         final tWidth = styled('tempo', ' = $bpm', tx, y, TextRole.tempo, own: tOwn);
         _ghost = false;
         _nudge = Nudge.zero;
@@ -3095,7 +3240,30 @@ class _SystemBuilder {
           ),
         );
       }
+      // rit./accel.: Text am Anfang, gestrichelte Linie bis zum Ende (über Zeilen hinweg)
+      for (final r in ramps) {
+        final startHere = r.bar >= firstBar;
+        final endHere = r.endBar <= lastBar;
+        final x0 = startHere ? _xAt(r.bar, r.position) : _contentStart;
+        final x1 = endHere ? _xAt(r.endBar, r.endPosition) : s.measures.last.x + s.measures.last.w;
+        var lx = x0;
+        if (startHere) {
+          final w = styled('directions', r.label, x0, ty, TextRole.text, italic: true, bold: false);
+          lx = x0 + w + 0.4;
+        }
+        if (x1 - lx > 0.8) line(lx, ty - 0.35, x1, ty - 0.35, 0.1, dash: (0.45, 0.45));
+      }
     }
+  }
+
+  /// x-Stelle im Takt [bar] beim Anteil [frac] (0..1) der Taktlänge.
+  double _xAt(int bar, double frac) {
+    final m = s.measures.firstWhere((m) => m.index == bar, orElse: () => s.measures.last);
+    final len = m.mb.length.toDouble();
+    final span = BarSpan(m.index, m == s.measures.first ? _contentStart : m.x, m.x + m.w, len, [
+      for (final c in m.cols) (c.onset.toDouble(), c.x + 0.6),
+    ]);
+    return span.xAt(frac * len) - (frac == 0 ? 0.6 : 0);
   }
 
   /// Strecken mit derselben Oktavierung (Anfang, Ende, Art) in dieser Zeile.
@@ -3437,7 +3605,11 @@ class _SystemBuilder {
     for (var j = 0; j < s.measures.length; j++) {
       final m = s.measures[j];
       if (m.mb.repeatStart) _repeatStart(j == 0 ? _contentStart - 0.2 : m.x, _tabTop, _tabBottom);
-      _barline(m.x + m.w, _tabTop, _tabBottom, m, m.index == e.score.masterBars.length - 1);
+      _barline(m.x + m.w, _tabTop, _tabBottom, m, m.lastIndex == e.score.masterBars.length - 1);
+      if (m.count > 1 && e._tabOnly) {
+        final x0 = (j == 0 ? _contentStart : m.x + m.changeW) + 1;
+        _multiRest(x0, m.x + m.w - 1, (_tabTop + _tabBottom) / 2, _tabTop - 1.6, m.count);
+      }
     }
     // P.M. und let ring
     if (hasPm) _techniqueLines(_tabTop - (hasBend ? 3.2 : 1.2), twoRows: pmRows);

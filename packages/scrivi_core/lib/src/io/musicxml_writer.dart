@@ -142,7 +142,7 @@ class MusicXmlWriter {
       final mb = score.masterBars[b];
       final bar = b < t.bars.length ? t.bars[b] : null;
       final clef = bar?.clef ?? prevClef ?? Clef.treble;
-      _line(2, '<measure number="${b + 1}">');
+      _line(2, '<measure number="${score.barNumber(b)}"${mb.partial != null ? ' implicit="yes"' : ''}>');
       // Wiederholungsanfang und Häuser links
       if (mb.repeatStart || (mb.endings.isNotEmpty && (b == 0 || score.masterBars[b - 1].endings != mb.endings))) {
         _line(3, '<barline location="left">');
@@ -224,7 +224,7 @@ class MusicXmlWriter {
       }
       // Stimmen
       final voices = bar == null ? const <Voice>[] : bar.voices.take(bar.shownVoiceCount).toList();
-      final len = _dur(mb.time.length);
+      final len = _dur(mb.length);
       if (voices.isEmpty) {
         _line(3, '<note>');
         _line(4, '<rest measure="yes"/>');

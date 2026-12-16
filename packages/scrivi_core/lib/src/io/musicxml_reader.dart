@@ -218,6 +218,7 @@ class _Parser {
           section: m.rehearsal == null ? null : Section(letter: m.rehearsal!),
           doubleBar: m.doubleBar,
           directions: m.directions,
+          partial: m.partial,
         ),
     ];
     // Spuren auf dieselbe Taktzahl bringen
@@ -291,6 +292,7 @@ class _Parser {
       if (first && _masters.length <= bar) _masters.add(_Master(time, key));
       var pos = 0; // Zeit in Teilen (divisions)
       var lastPos = 0;
+      var maxPos = 0; // längste Stelle im Takt (für Auftakte)
       int barTicks() => (time.length.toDouble() * 4 * divisions).round();
       final pendingText = <int, List<(int, void Function(_Ev))>>{};
       _Ev? last;
@@ -363,6 +365,7 @@ class _Parser {
             if (pos < 0) pos = 0;
           case 'forward':
             pos += _int(el, 'duration') ?? 0;
+            if (pos > maxPos) maxPos = pos;
           case 'note':
             if (_child(el, 'cue') != null) continue;
             final graceEl = _child(el, 'grace');
@@ -396,6 +399,7 @@ class _Parser {
               list.add(ev);
               lastPos = start;
               if (!isChord) pos += dur;
+              if (pos > maxPos) maxPos = pos;
               // Wartende Angaben (Akkord, Text, Dynamik) an diesen Schlag hängen
               final waiting = pendingText[staff];
               if (waiting != null) {
@@ -586,6 +590,10 @@ class _Parser {
           final ending = _child(bl, 'ending');
           final type = ending?.getAttribute('type');
           if (type == 'stop' || type == 'discontinue') _masters[bar].endingClosed = true;
+        }
+        // Auftakt bzw. kürzerer Takt: als „implicit“ markiert und kürzer als die Taktart
+        if (m.getAttribute('implicit') == 'yes' && maxPos > 0 && maxPos < barTicks()) {
+          _masters[bar].partial = Fraction(maxPos, divisions * 4);
         }
       }
       barIndex++;
@@ -1053,6 +1061,7 @@ class _Master {
   bool endingOpen = false;
   bool endingClosed = false;
   String? rehearsal;
+  Fraction? partial;
   bool doubleBar = false;
   final directions = <Direction>{};
 }

@@ -18,12 +18,12 @@ from fontTools.ttLib import TTFont
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(BASE, 'assets/fonts/Bravura.otf')
-TOOLS = os.path.join(BASE, 'lib/features/score/tools.dart')
+TOOLS = [os.path.join(BASE, 'lib/features/score', f) for f in ('tools.dart', 'edit_tools.dart')]
 OUT = os.path.join(BASE, 'lib/features/score/tool_glyphs.g.dart')
 
 
 def main():
-    src = open(TOOLS, encoding='utf-8').read()
+    src = ''.join(open(t, encoding='utf-8').read() for t in TOOLS)
     codes = sorted({int(h, 16) for h in re.findall(r'\\u([0-9A-Fa-f]{4})', src) if 0xE000 <= int(h, 16) <= 0xF8FF})
     font = TTFont(FONT)
     cmap = font.getBestCmap()

@@ -102,6 +102,10 @@ List<_HelpPage> get _pages => [
       '“Text …” (“File” menu): every kind of text in points, bold, italic, underline. Double-click a text to change it right on the sheet.',
     ),
     tr(
+      'Gruppe „Takt“: Auftakt, Schlüsselwechsel, rit., accel. und a tempo. In Einzelstimmen werden leere Takte zu Mehrtaktpausen.',
+      '“Bar” group: pickup bar, clef change, rit., accel. and a tempo. In parts, empty bars become multi-bar rests.',
+    ),
+    tr(
       'Doppelklick auf ein Griffbild: Punkte, ○ und × antippen, Bund und Barré wählen.',
       'Double-click a chord diagram: tap dots, ○ and ×, choose the fret and barre.',
     ),

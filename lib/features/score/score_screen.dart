@@ -110,6 +110,9 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
   /// Formate (z. B. Guitar Pro) braucht es erst „Speichern unter“.
   late String _path = widget.path;
   List<core.PageDisplay>? _pages;
+
+  /// Zu Mehrtaktpausen zusammengefasste Takte der gezeigten Seiten (erster, letzter).
+  List<(int, int)> _multiRests = const [];
   List<ui.Picture>? _pictures;
   Object? _error;
   int _track = 0;
@@ -258,6 +261,16 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
     }
   }
 
+  /// Steht der Cursor in einer Mehrtaktpause, neu setzen: sein Takt erscheint dann einzeln.
+  void _unfoldMultiRest() {
+    final bar = _editor?.cursor.bar;
+    if (bar == null || !_multiRests.any((r) => bar >= r.$1 && bar <= r.$2)) return;
+    _multiRests = const [];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _engrave();
+    });
+  }
+
   /// Die gewählte Spur setzen und als Bilder aufnehmen.
   void _engrave() {
     final score = _editor?.score ?? _score;
@@ -276,6 +289,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       setState(() {
         _pages = layout.pages;
         _pictures = pictures;
+        _multiRests = layout.multiRests;
       });
       _reportTitle();
       // Alte Bilder erst nach dem nächsten Bild freigeben.
@@ -308,6 +322,8 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       endless: o.endless,
       transposed: o.transposed,
       showHidden: true,
+      // Der Takt mit dem Cursor verschwindet nie in einer Mehrtaktpause
+      keepBar: _editor?.cursor.bar,
     );
   }
 
@@ -1176,6 +1192,18 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
   }
 
   @override
+  Future<void> editClef() async {
+    final c = await askClef(context, editor.clefAtCursor);
+    if (c != null) apply((e) => e.setClef(c));
+  }
+
+  @override
+  Future<void> editPartial() async {
+    final r = await askPartial(context, _bar);
+    if (r != null) apply((e) => e.setPartial(r.$1));
+  }
+
+  @override
   Future<void> editKey() async {
     final k = await askKey(context, _bar.key);
     if (k != null) apply((e) => e.setKey(k));
@@ -1819,6 +1847,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
 
   @override
   Widget build(BuildContext context) {
+    _unfoldMultiRest();
     final settings = _settings;
     // Einstellungen (Bereiche ein/aus …): bei jeder Änderung neu aufbauen
     final listen = <Listenable>[
@@ -2280,7 +2309,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
                           )
                         : trackLabel,
                     Text(
-                      '${tr('Takt', 'Bar')} ${bar + 1} / ${score.masterBars.length}'
+                      '${tr('Takt', 'Bar')} ${score.barNumber(bar)} / ${score.barNumber(score.masterBars.length - 1)}'
                       '${(_editor?.voice ?? 0) > 0 ? ' · ${tr('Stimme', 'Voice')} ${_editor!.voice + 1}' : ''}',
                       style: muted,
                     ),

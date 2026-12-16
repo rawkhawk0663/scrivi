@@ -526,3 +526,9 @@ lokal zum Prüfen.
 - ✅ Griffbilder von Hand ändern: Doppelklick auf ein Griffbild (oben oder über den Noten), Punkte, ○ und × antippen, oberster Bund, Barré; gilt für alle gleichnamigen Akkorde der Spur.
 - ✅ Texte: jede Textart einzeln in Punkt, fett, kursiv, unterstrichen (Menü Datei → Texte …); Doppelklick auf einen Text ändert Inhalt und Aussehen direkt am Blatt, bei Akkorden, Liedtext, Text, Formteil und Tempo auch nur für dieses Element.
 - ✅ Eigene Grössen für Untertitel, Interpret, Griffbilder oben und Griffbilder über den Noten; Ziehen im Layout mit Vorschau (Zeilen und Elemente gehen gleich mit, ein Rückgängig-Schritt); Rückgängig auch im Layout-Modus.
+
+### Nachtrag 16.12.2026: Auftakt, Schlüsselwechsel, rit./accel., Mehrtaktpausen
+- ✅ Auftakt: der erste Takt kürzer (Werkzeug „Auftakt“ in der Gruppe Takt); er zählt als Takt 0, das Metronom zählt trotzdem einen ganzen Takt ein; MusicXML hin und zurück.
+- ✅ Schlüsselwechsel mitten im Stück (Werkzeug „Schlüssel“): Violin-, Gitarren-, Bass-, Alt- und Tenorschlüssel ab dem Cursor bzw. für die Auswahl, klein nach dem Taktstrich gezeichnet.
+- ✅ rit., accel. und a tempo: über die Auswahl oder ab dem Cursor bis zum Ende des nächsten Takts, mit Strichlinie; beim Abspielen und im MIDI wird es langsamer bzw. schneller (Stärke unter Eigenschaften → Takt).
+- ✅ Mehrtaktpausen in Einzelstimmen: leere Takte hintereinander als ein Balken mit Zahl (abschaltbar unter Seite einrichten); der Takt mit dem Cursor erscheint beim Schreiben einzeln.

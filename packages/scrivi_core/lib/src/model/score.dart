@@ -29,6 +29,7 @@ class Score {
     required this.masterBars,
     required this.tracks,
     List<TempoMark>? tempos,
+    List<TempoRamp>? ramps,
     this.reverb = defaultReverb,
     this.masterVolume = defaultMaster,
     this.chordStyle = ChordStyle.standard,
@@ -39,6 +40,7 @@ class Score {
     Set<String>? ownLayouts,
     Set<String>? hidden,
   }) : tempos = tempos ?? [],
+       ramps = ramps ?? [],
        nudges = nudges ?? {},
        viewNudges = viewNudges ?? {},
        ownLayouts = ownLayouts ?? {},
@@ -115,12 +117,18 @@ class Score {
   final ScoreInfo info;
 
   /// Taktart, Tonart, Wiederholungen, Formteile … pro Takt.
+  /// Gedruckte Taktnummer des Takts [index]: ein Auftakt am Anfang zählt als Takt 0.
+  int barNumber(int index) => masterBars.isNotEmpty && masterBars.first.partial != null ? index : index + 1;
+
   final List<MasterBar> masterBars;
 
   final List<Track> tracks;
 
   /// Tempoangaben, nach Takt sortiert. Die erste gilt ab Anfang.
   final List<TempoMark> tempos;
+
+  /// Allmähliche Tempowechsel (rit., accel.), nach Beginn geordnet.
+  final List<TempoRamp> ramps;
 
   /// Tempo am Anfang (Viertel pro Minute), falls angegeben.
   TempoMark? get initialTempo => tempos.isEmpty ? null : tempos.first;
@@ -130,6 +138,7 @@ class Score {
     masterBars: masterBars,
     tracks: tracks,
     tempos: tempos,
+    ramps: ramps,
     reverb: reverb,
     masterVolume: masterVolume,
     chordStyle: chordStyle,
@@ -214,9 +223,13 @@ class TempoMark {
     this.unit = NoteValue.quarter,
     this.dotted = false,
     this.visible = true,
+    this.aTempo = false,
   });
 
   final int bar;
+
+  /// „a tempo“: zurück zum Tempo vor dem letzten rit./accel. (geschrieben als Text statt ♩ = n).
+  final bool aTempo;
 
   /// Stelle im Takt (0 = Anfang).
   final double position;
@@ -224,6 +237,42 @@ class TempoMark {
   final NoteValue unit;
   final bool dotted;
   final bool visible;
+}
+
+/// Allmählich langsamer (rit.) oder schneller (accel.) von [bar]/[position] bis [endBar]/[endPosition]
+/// (Stellen als Anteil des Takts 0..1). Am Ende ist das Tempo [factor]-mal so schnell wie am Anfang
+/// und bleibt so bis zur nächsten Tempoangabe (z. B. „a tempo“).
+class TempoRamp {
+  const TempoRamp({
+    required this.bar,
+    this.position = 0,
+    required this.endBar,
+    this.endPosition = 1,
+    required this.factor,
+    this.text = '',
+  });
+
+  final int bar;
+  final double position;
+  final int endBar;
+  final double endPosition;
+  final double factor;
+
+  /// Geschriebener Text; leer = „rit.“ bzw. „accel.“ nach [factor].
+  final String text;
+
+  bool get slower => factor < 1;
+  String get label => text.isNotEmpty ? text : (slower ? 'rit.' : 'accel.');
+
+  TempoRamp copyWith({int? bar, double? position, int? endBar, double? endPosition, double? factor, String? text}) =>
+      TempoRamp(
+        bar: bar ?? this.bar,
+        position: position ?? this.position,
+        endBar: endBar ?? this.endBar,
+        endPosition: endPosition ?? this.endPosition,
+        factor: factor ?? this.factor,
+        text: text ?? this.text,
+      );
 }
 
 class TimeSignature {
@@ -324,8 +373,16 @@ class MasterBar {
     this.viewNudges = const {},
     this.hidden = const {},
     this.looks = const {},
+    this.partial,
   }) : endings = endings ?? {},
        directions = directions ?? {};
+
+  /// Kürzerer Takt (Auftakt am Anfang, kurzer Schlusstakt): tatsächliche Länge in ganzen Noten,
+  /// null = so lang wie die Taktart.
+  final Fraction? partial;
+
+  /// Länge des Takts in ganzen Noten (mit Auftakt kürzer als die Taktart).
+  Fraction get length => partial ?? time.length;
 
   /// Ausgeblendet (am Bildschirm grau, beim Drucken nicht zu sehen): 'section'.
   final Set<String> hidden;
@@ -382,7 +439,10 @@ class MasterBar {
     Map<String, Map<String, Nudge>>? viewNudges,
     Set<String>? hidden,
     Map<String, TextLook>? looks,
+    Fraction? partial,
+    bool clearPartial = false,
   }) => MasterBar(
+    partial: clearPartial ? null : (partial ?? this.partial),
     time: time ?? this.time,
     key: key ?? this.key,
     repeatStart: repeatStart ?? this.repeatStart,

@@ -53,7 +53,7 @@ class TransportBar extends StatelessWidget {
                         return SizedBox(
                           width: 150,
                           child: Text(
-                            '${tr('Takt', 'Bar')} ${bar + 1}  ·  ${formatTime(t)} / ${formatTime(player.plan.duration)}',
+                            '${tr('Takt', 'Bar')} ${player.plan.score.barNumber(bar)}  ·  ${formatTime(t)} / ${formatTime(player.plan.duration)}',
                             style: TextStyle(color: c.muted, fontFeatures: const [FontFeature.tabularFigures()]),
                           ),
                         );

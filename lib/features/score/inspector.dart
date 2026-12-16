@@ -62,10 +62,17 @@ class Inspector extends StatelessWidget {
     final i = e.cursor.bar;
     final mb = e.score.masterBars[i];
     return [
-      _title(context, tr('Takt ${i + 1}', 'Bar ${i + 1}')),
+      _title(context, tr('Takt ${e.score.barNumber(i)}', 'Bar ${e.score.barNumber(i)}')),
       _row(context, tr('Taktart', 'Time'), '${mb.time.beats}/${mb.time.beatType}', onTap: host.editTimeSignature),
       _row(context, tr('Tonart', 'Key'), keyName(mb.key), onTap: host.editKey),
       _row(context, tr('Tempo', 'Tempo'), '♩ = ${e.tempoAtCursor.round()}', onTap: host.editTempo),
+      if (e.rampAtCursor case final r?)
+        _row(
+          context,
+          r.label,
+          tr('auf ${(r.factor * 100).round()} %', 'to ${(r.factor * 100).round()} %'),
+          onTap: () => _rampStrength(context, r),
+        ),
       _row(context, tr('Formteil', 'Section'), mb.section?.label ?? '–', onTap: host.editSection),
       _row(
         context,
@@ -80,6 +87,39 @@ class Inspector extends StatelessWidget {
         onTap: host.editRepeatEnd,
       ),
     ];
+  }
+
+  /// Stärke eines rit./accel.: Tempo am Ende im Verhältnis zum Anfang.
+  Future<void> _rampStrength(BuildContext context, core.TempoRamp r) async {
+    final options = r.slower ? const [0.5, 0.6, 0.7, 0.75, 0.8, 0.9] : const [1.1, 1.2, 1.25, 1.3, 1.4, 1.5];
+    final f = await showDialog<double>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(r.label),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('Tempo am Ende (im Verhältnis zum Anfang):', 'Tempo at the end (relative to the start):')),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final o in options)
+                  ChoiceChip(
+                    label: Text('${(o * 100).round()} %'),
+                    selected: (o - r.factor).abs() < 0.001,
+                    onSelected: (_) => Navigator.pop(context, o),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Abbrechen', 'Cancel')))],
+      ),
+    );
+    if (f != null) host.apply((e) => e.setRampFactor(f));
   }
 
   List<Widget> _track(BuildContext context, core.ScoreEditor e) {

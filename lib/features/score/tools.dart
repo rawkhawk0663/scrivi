@@ -30,6 +30,8 @@ abstract class ToolHost {
   Future<void> editText();
   Future<void> editLyrics();
   Future<void> editTimeSignature();
+  Future<void> editPartial();
+  Future<void> editClef();
   Future<void> editKey();
   Future<void> editTempo();
   Future<void> editSection();
@@ -946,6 +948,26 @@ final List<ToolDef> allTools = [
     run: (h) => h.editTimeSignature(),
   ),
   ToolDef(
+    id: 'clef',
+    group: ToolGroup.bar,
+    look: const GlyphLook('\uE062', size: 20),
+    de: 'Schlüssel ab hier …',
+    en: 'Clef from here …',
+    keywords: const ['schlüssel', 'clef', 'bass', 'violin', 'treble', 'alt', 'tenor', 'wechsel'],
+    enabled: (e) => !e.percussion,
+    run: (h) => h.editClef(),
+  ),
+  ToolDef(
+    id: 'pickup',
+    group: ToolGroup.bar,
+    look: const IconLook(Icons.start_rounded),
+    de: 'Auftakt (kürzerer Takt) …',
+    en: 'Pickup (shorter bar) …',
+    keywords: const ['auftakt', 'anacrusis', 'upbeat', 'pickup', 'kurz', 'short'],
+    active: (e) => e.score.masterBars[e.cursor.bar].partial != null,
+    run: (h) => h.editPartial(),
+  ),
+  ToolDef(
     id: 'key',
     group: ToolGroup.bar,
     look: const GlyphLook('\uE262\uE260', size: 18, dy: 2),
@@ -962,6 +984,36 @@ final List<ToolDef> allTools = [
     en: 'Tempo …',
     keywords: const ['bpm', 'schnell', 'langsam'],
     run: (h) => h.editTempo(),
+  ),
+  ToolDef(
+    id: 'rit',
+    group: ToolGroup.bar,
+    look: const TextLook('rit.', italic: true),
+    de: 'rit. (langsamer werden)',
+    en: 'rit. (slowing down)',
+    keywords: const ['ritardando', 'rallentando', 'rall', 'langsamer', 'slower', 'tempo'],
+    active: (e) => e.rampAtCursor?.slower ?? false,
+    run: (h) => h.apply((e) => e.toggleTempoRamp(slower: true)),
+  ),
+  ToolDef(
+    id: 'accel',
+    group: ToolGroup.bar,
+    look: const TextLook('accel.', italic: true),
+    de: 'accel. (schneller werden)',
+    en: 'accel. (speeding up)',
+    keywords: const ['accelerando', 'schneller', 'faster', 'tempo'],
+    active: (e) => !(e.rampAtCursor?.slower ?? true),
+    run: (h) => h.apply((e) => e.toggleTempoRamp(slower: false)),
+  ),
+  ToolDef(
+    id: 'a-tempo',
+    group: ToolGroup.bar,
+    look: const TextLook('a tempo', italic: true),
+    de: 'a tempo (zurück zum Tempo)',
+    en: 'a tempo (back to tempo)',
+    keywords: const ['tempo', 'zurück', 'back'],
+    active: (e) => e.score.tempos.any((t) => t.bar == e.cursor.bar && t.aTempo),
+    run: (h) => h.apply((e) => e.toggleATempo()),
   ),
   ToolDef(
     id: 'repeat-start',

@@ -175,7 +175,7 @@ class ScoreEditor {
 
   // ───────────────────────── Hilfen ─────────────────────────
 
-  Fraction barLength(int bar) => _score.masterBars[bar].time.length;
+  Fraction barLength(int bar) => _score.masterBars[bar].length;
 
   /// Stimme, in die geschrieben wird (0 = Stimme 1 … 3 = Stimme 4).
   int voice = 0;
@@ -1544,11 +1544,56 @@ class ScoreEditor {
       final m = _score.tempos[i];
       if (m.bar >= at && !(m.bar == 0 && at == 0)) _score.tempos[i] = _tempoAt(m, m.bar + count);
     }
+    _shiftRampsInsert(at, count);
     _dropLayoutHints();
   }
 
-  static TempoMark _tempoAt(TempoMark m, int bar) =>
-      TempoMark(bar: bar, position: m.position, bpm: m.bpm, unit: m.unit, dotted: m.dotted, visible: m.visible);
+  static TempoMark _tempoAt(TempoMark m, int bar) => TempoMark(
+    bar: bar,
+    position: m.position,
+    bpm: m.bpm,
+    unit: m.unit,
+    dotted: m.dotted,
+    visible: m.visible,
+    aTempo: m.aTempo,
+  );
+
+  /// rit./accel. nach dem Einfügen von [count] Takten bei [at] nachführen.
+  void _shiftRampsInsert(int at, int count) {
+    for (var i = 0; i < _score.ramps.length; i++) {
+      final r = _score.ramps[i];
+      _score.ramps[i] = r.copyWith(
+        bar: r.bar >= at && !(r.bar == 0 && at == 0) ? r.bar + count : r.bar,
+        endBar: r.endBar >= at ? r.endBar + count : r.endBar,
+      );
+    }
+  }
+
+  /// rit./accel. nach dem Löschen der Takte [from]..[to] nachführen (ganz gelöschte fallen weg).
+  void _shiftRampsRemove(int from, int to) {
+    final count = to - from + 1;
+    final out = <TempoRamp>[];
+    for (final r in _score.ramps) {
+      var bar = r.bar, pos = r.position, end = r.endBar, endPos = r.endPosition;
+      if (bar >= from && bar <= to) {
+        bar = from;
+        pos = 0;
+      } else if (bar > to) {
+        bar -= count;
+      }
+      if (end >= from && end <= to) {
+        end = from - 1;
+        endPos = 1;
+      } else if (end > to) {
+        end -= count;
+      }
+      if (end < bar || bar >= _score.masterBars.length || end < 0) continue;
+      out.add(r.copyWith(bar: bar, position: pos, endBar: end, endPosition: endPos));
+    }
+    _score.ramps
+      ..clear()
+      ..addAll(out);
+  }
 
   /// Die Zeilenaufteilung aus der Datei passt nach Taktänderungen nicht mehr.
   void _dropLayoutHints() {
@@ -1626,6 +1671,7 @@ class ScoreEditor {
     _score.tempos
       ..clear()
       ..addAll(tempos);
+    _shiftRampsRemove(from, to);
     _dropLayoutHints();
   }
 
@@ -1637,9 +1683,10 @@ class ScoreEditor {
     for (var b = start; b < _score.masterBars.length; b++) {
       final mb = _score.masterBars[b];
       if (b > start && mb.time != old) break;
-      _score.masterBars[b] = mb.copyWith(time: ts);
+      final keep = mb.partial != null && mb.partial! < ts.length;
+      _score.masterBars[b] = mb.copyWith(time: ts, clearPartial: !keep);
       for (final t in _score.tracks) {
-        if (b < t.bars.length) _refit(t.bars[b], ts.length);
+        if (b < t.bars.length) _refit(t.bars[b], _score.masterBars[b].length);
       }
     }
     _done();
@@ -1673,6 +1720,65 @@ class ScoreEditor {
     }
   }
 
+  /// Schlüssel der Spur am Cursor ändern, ab dem Takt am Cursor bis zum nächsten Wechsel
+  /// (mit [toEnd] bis zum Schluss). Die Töne bleiben, nur ihr Platz im Notensystem ändert sich.
+  void setClef(Clef clef, {bool toEnd = false}) {
+    final t = _track;
+    final start = cursor.bar;
+    if (start >= t.bars.length || t.percussion || clef == Clef.neutral) return;
+    final old = t.bars[start].clef;
+    if (old == clef && !toEnd) return;
+    _begin();
+    for (var b = start; b < t.bars.length; b++) {
+      final bar = t.bars[b];
+      if (b > start && !toEnd && bar.clef != old) break;
+      t.bars[b] = Bar(clef: clef, voices: bar.voices, simile: bar.simile);
+    }
+    _done();
+  }
+
+  /// Schlüssel der Spur am Cursor.
+  Clef get clefAtCursor => cursor.bar < _track.bars.length ? _track.bars[cursor.bar].clef : Clef.treble;
+
+  /// Auftakt bzw. kürzerer Takt am Cursor: [length] in ganzen Noten (null = ganzer Takt).
+  /// Beim Kürzen fallen zuerst Pausen am Anfang weg (der Auftakt steht am Ende des Takts),
+  /// sonst wird hinten gekürzt; beim Verlängern kommen Pausen an den Anfang.
+  void setPartial(Fraction? length) {
+    final bar = cursor.bar;
+    final mb = _score.masterBars[bar];
+    final full = mb.time.length;
+    if (length != null && (length <= Fraction.zero || length >= full)) length = null;
+    final target = length ?? full;
+    if (target == mb.length) return;
+    _begin();
+    final old = mb.length;
+    _score.masterBars[bar] = mb.copyWith(partial: length, clearPartial: length == null);
+    for (final t in _score.tracks) {
+      if (bar >= t.bars.length) continue;
+      for (final v in t.bars[bar].voices) {
+        if (target > old) {
+          v.beats.insertAll(0, _rests(target - old));
+          continue;
+        }
+        // Pausen am Anfang zusammenzählen
+        var lead = Fraction.zero;
+        var i = 0;
+        while (i < v.beats.length && v.beats[i].isRest && v.beats[i].grace == GraceType.none) {
+          lead = lead + v.beats[i].duration.length;
+          i++;
+        }
+        final drop = old - target;
+        if (lead >= drop) {
+          v.beats
+            ..removeRange(0, i)
+            ..insertAll(0, _rests(lead - drop));
+        }
+      }
+      _refit(t.bars[bar], target);
+    }
+    _done();
+  }
+
   /// Tonart ab dem Takt am Cursor (bis zum nächsten Wechsel).
   void setKey(KeySignature key) {
     _begin();
@@ -1693,6 +1799,104 @@ class ScoreEditor {
     _score.tempos.removeWhere((t) => t.bar == bar && t.position == 0);
     _score.tempos.add(TempoMark(bar: bar, bpm: bpm));
     _score.tempos.sort((a, b) => a.bar.compareTo(b.bar));
+    _done();
+  }
+
+  /// Stelle des Schlags (Takt, Index) als Anteil des Takts (0..1).
+  double _fracOf(int bar, int beat) {
+    final len = barLength(bar).toDouble();
+    return len <= 0 ? 0 : (onsetOf(bar, beat).toDouble() / len).clamp(0.0, 1.0);
+  }
+
+  /// Ende des Schlags (Takt, Index) als Anteil des Takts.
+  double _fracEnd(int bar, int beat) {
+    final beats = beatsOf(bar);
+    if (beat >= beats.length) return 1;
+    final len = barLength(bar).toDouble();
+    final end = onsetOf(bar, beat) + beats[beat].duration.length;
+    return len <= 0 ? 1 : (end.toDouble() / len).clamp(0.0, 1.0);
+  }
+
+  /// rit. ([slower]) bzw. accel. über die Auswahl, ohne Auswahl vom Cursor bis zum Ende des nächsten Takts.
+  /// Liegt der Cursor schon in einem solchen Bereich derselben Art, wird er entfernt.
+  void toggleTempoRamp({required bool slower, double? factor}) {
+    final (a, b) = selection ?? (cursor, cursor);
+    final at = rampAt(a.bar, _fracOf(a.bar, a.beat));
+    _begin();
+    if (at != null && at.slower == slower) {
+      _score.ramps.remove(at);
+      _done();
+      return;
+    }
+    final last = _score.masterBars.length - 1;
+    final ramp = selection == null
+        ? TempoRamp(
+            bar: a.bar,
+            position: _fracOf(a.bar, a.beat),
+            endBar: math.min(a.bar + 1, last),
+            factor: factor ?? (slower ? 0.75 : 1.25),
+          )
+        : TempoRamp(
+            bar: a.bar,
+            position: _fracOf(a.bar, a.beat),
+            endBar: b.bar,
+            endPosition: _fracEnd(b.bar, b.beat),
+            factor: factor ?? (slower ? 0.75 : 1.25),
+          );
+    if (at != null) _score.ramps.remove(at);
+    _score.ramps
+      ..add(ramp)
+      ..sort((p, q) => p.bar != q.bar ? p.bar.compareTo(q.bar) : p.position.compareTo(q.position));
+    _done();
+  }
+
+  /// rit./accel., in dem die Stelle (Takt, Anteil) liegt.
+  TempoRamp? rampAt(int bar, double frac) {
+    for (final r in _score.ramps) {
+      final afterStart = bar > r.bar || (bar == r.bar && frac >= r.position - 1e-9);
+      final beforeEnd = bar < r.endBar || (bar == r.endBar && frac < r.endPosition - 1e-9);
+      if (afterStart && beforeEnd) return r;
+    }
+    return null;
+  }
+
+  /// rit./accel. am Cursor (oder null).
+  TempoRamp? get rampAtCursor => rampAt(cursor.bar, _fracOf(cursor.bar, cursor.beat));
+
+  /// Stärke des rit./accel. am Cursor ändern (Tempo am Ende im Verhältnis zum Anfang).
+  void setRampFactor(double factor) {
+    final r = rampAtCursor;
+    if (r == null) return;
+    _begin();
+    final i = _score.ramps.indexOf(r);
+    _score.ramps[i] = r.copyWith(factor: factor.clamp(0.2, 4.0));
+    _done();
+  }
+
+  /// „a tempo“ am Anfang des Takts am Cursor (nochmals = weg).
+  void toggleATempo() {
+    final bar = cursor.bar;
+    _begin();
+    final had = _score.tempos.where((t) => t.bar == bar && t.aTempo).toList();
+    if (had.isNotEmpty) {
+      _score.tempos.removeWhere(had.contains);
+    } else {
+      TempoMark? plain;
+      for (final t in _score.tempos) {
+        if (t.bar <= bar && !t.aTempo) plain = t;
+      }
+      _score.tempos.removeWhere((t) => t.bar == bar && t.position == 0);
+      _score.tempos.add(
+        TempoMark(
+          bar: bar,
+          bpm: plain?.bpm ?? 120,
+          unit: plain?.unit ?? NoteValue.quarter,
+          dotted: plain?.dotted ?? false,
+          aTempo: true,
+        ),
+      );
+      _score.tempos.sort((a, b) => a.bar.compareTo(b.bar));
+    }
     _done();
   }
 
@@ -2036,6 +2240,7 @@ class ScoreEditor {
           unit: t.unit,
           dotted: t.dotted,
           visible: !hide,
+          aTempo: t.aTempo,
         );
       }
     } else if (ref.beat == null) {
@@ -2710,6 +2915,7 @@ class ScoreEditor {
           if (m.bar >= from && m.bar <= to) _tempoAt(m, at + m.bar - from),
       ])
       ..sort((a, b) => a.bar != b.bar ? a.bar.compareTo(b.bar) : a.position.compareTo(b.position));
+    _shiftRampsInsert(at, count);
     _dropLayoutHints();
     cursor = EditCursor(bar: at, string: cursor.string);
     anchor = null;

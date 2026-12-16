@@ -344,6 +344,20 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
                       value: s.fillPages,
                       onChanged: (v) => _set(s.copyWith(fillPages: v)),
                     ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(tr('Mehrtaktpausen', 'Multi-bar rests'), style: const TextStyle(fontSize: 13)),
+                      subtitle: Text(
+                        tr(
+                          'Einzelstimmen: leere Takte hintereinander als ein Balken mit Zahl.',
+                          'Parts: consecutive empty bars as one bar with a number.',
+                        ),
+                        style: TextStyle(fontSize: 12, color: c.muted),
+                      ),
+                      value: s.multiRests,
+                      onChanged: (v) => _set(s.copyWith(multiRests: v)),
+                    ),
                     label(tr('Takte pro Zeile', 'Bars per line')),
                     segments(
                       [
