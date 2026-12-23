@@ -784,7 +784,7 @@ class _RulerPainter extends CustomPainter {
       final to = k + 1 < starts.length ? starts[k + 1] : score.masterBars.length;
       final r = Rect.fromLTRB(d.xs[from] + 1, 20, d.xs[to] - 1, size.height - 3);
       final color = trackColor(k + 2);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), Paint()..color = color.withAlpha(70));
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), Paint()..color = color.withAlpha(77));
       canvas.drawRect(Rect.fromLTWH(r.left, r.top, 3, r.height), Paint()..color = color);
       canvas.save();
       canvas.clipRect(r);
@@ -792,7 +792,7 @@ class _RulerPainter extends CustomPainter {
         canvas,
         score.masterBars[from].section!.label,
         Offset(r.left + 7, r.top + 2),
-        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: textColor),
+        TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: textColor),
       );
       canvas.restore();
     }

@@ -23,7 +23,6 @@ class Fretboard extends StatelessWidget {
     final staff = editor.score.tracks[editor.track].staff;
     final n = staff.stringCount;
     if (n == 0) return const SizedBox.shrink();
-    final frets = math.min(staff.fretCount, 24);
     final current = <(int, int)>{};
     final bar = <(int, int)>{};
     final beat = editor.currentBeat;
@@ -35,10 +34,16 @@ class Fretboard extends StatelessWidget {
         if (note.string != null && note.fret != null) bar.add((note.string!, note.fret!));
       }
     }
+    // 15 Bünde reichen meistens und geben grössere Felder; höhere nur, wenn der Takt sie braucht.
+    var highest = 0;
+    for (final (_, f) in bar.union(current)) {
+      highest = math.max(highest, f);
+    }
+    final frets = math.min(staff.fretCount, math.max(15, highest <= 15 ? 15 : 24));
     return Container(
       color: c.card,
       padding: const EdgeInsets.fromLTRB(8, 6, 12, 8),
-      height: 26.0 + n * 17,
+      height: 32.0 + n * 17,
       child: Row(
         children: [
           // Saitennamen (oben die höchste)
@@ -82,7 +87,7 @@ class Fretboard extends StatelessWidget {
                       bar: bar,
                       cursorString: editor.cursor.string,
                       accent: Theme.of(context).colorScheme.primary,
-                      onAccent: Theme.of(context).colorScheme.onPrimary,
+                      brand: c.brand,
                       muted: c.muted,
                     ),
                   ),
@@ -152,7 +157,7 @@ class _FretboardPainter extends CustomPainter {
     required this.bar,
     required this.cursorString,
     required this.accent,
-    required this.onAccent,
+    required this.brand,
     required this.muted,
   });
   final _Geometry g;
@@ -160,7 +165,7 @@ class _FretboardPainter extends CustomPainter {
   final Set<(int, int)> bar;
   final int cursorString;
   final Color accent;
-  final Color onAccent;
+  final List<Color> brand;
   final Color muted;
 
   static const wood = Color(0xFF3A2A20);
@@ -224,11 +229,28 @@ class _FretboardPainter extends CustomPainter {
     for (final (s, f) in current) {
       if (f > g.frets) continue;
       final c = Offset(g.fretCenter(f), g.stringY(s));
-      canvas.drawCircle(c, 8, Paint()..color = accent);
+      final shader = LinearGradient(
+        colors: brand,
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Rect.fromCircle(center: c, radius: 8));
+      if (f == 0) {
+        // Leere Saite: Ring statt Punkt
+        canvas.drawCircle(
+          c,
+          7,
+          Paint()
+            ..shader = shader
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5,
+        );
+        continue;
+      }
+      canvas.drawCircle(c, 8, Paint()..shader = shader);
       final tp = TextPainter(
         text: TextSpan(
           text: '$f',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: onAccent),
+          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

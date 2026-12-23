@@ -272,8 +272,8 @@ class _TextStylesPanelState extends State<_TextStylesPanel> {
     Widget label(String t) => Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 4),
       child: Text(
-        t.toUpperCase(),
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.8, color: c.muted),
+        t,
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.muted),
       ),
     );
     return Material(

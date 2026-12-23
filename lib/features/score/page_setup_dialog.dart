@@ -178,8 +178,8 @@ class _PageSetupPanelState extends State<_PageSetupPanel> {
     Widget label(String t) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 6),
       child: Text(
-        t.toUpperCase(),
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.8, color: c.muted),
+        t,
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.muted),
       ),
     );
     Widget segments<T>(List<(T, String)> options, T value, ValueChanged<T> onSelected) => SizedBox(

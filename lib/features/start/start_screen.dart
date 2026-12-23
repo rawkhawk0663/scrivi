@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
@@ -16,6 +17,7 @@ import '../../app/theme.dart';
 import '../../app/window_buttons.dart';
 import '../../core/files/recent_files.dart';
 import '../../core/files/score_files.dart';
+import '../../core/files/thumbnails.dart';
 import '../../widgets/glyph_tile.dart';
 import '../../widgets/visuals.dart';
 import '../score/edit_tools.dart';
@@ -259,7 +261,6 @@ class _StartScreenState extends State<StartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.scrivi;
     final theme = Theme.of(context);
     final recent = RecentScope.of(context);
     final q = _search.text.trim().toLowerCase();
@@ -293,10 +294,17 @@ class _StartScreenState extends State<StartScreen> {
             const SizedBox(width: 12),
             Text('Scrivi', style: theme.textTheme.titleLarge),
             const Spacer(),
-            OutlinedButton.icon(
-              onPressed: _openDialog,
-              icon: const Icon(Icons.folder_open_outlined),
-              label: Text(tr('Öffnen …', 'Open …')),
+            Tooltip(
+              message: tr('Datei öffnen  (Strg+O)', 'Open a file  (Ctrl+O)'),
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.primary,
+                  side: BorderSide(color: theme.colorScheme.primary.withAlpha(150)),
+                ),
+                onPressed: _openDialog,
+                icon: const Icon(Icons.folder_open_outlined, size: 18),
+                label: Text(tr('Öffnen', 'Open')),
+              ),
             ),
             const SizedBox(width: 6),
             IconButton(
@@ -337,90 +345,82 @@ class _StartScreenState extends State<StartScreen> {
       ),
     ];
 
+    final examples = <(String, String, String, String)>[
+      ('sonntagmorgen.scrivi', 'Sonntagmorgen', tr('Gitarren-Band', 'Guitar band'), tr('5 Spuren', '5 tracks')),
+      ('ode_an_die_freude.scrivi', tr('Ode an die Freude', 'Ode to Joy'), tr('Orchester', 'Orchestra'), 'Beethoven'),
+      ('wuestenwind.scrivi', 'Wüstenwind', tr('Latin-Jazz', 'Latin jazz'), 'Swing'),
+      ('blaue_stunde.scrivi', tr('Blaue Stunde', 'Blue Hour'), tr('Jazz-Leadsheet', 'Jazz lead sheet'), 'Swing'),
+    ];
+
     final body = ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: const EdgeInsets.fromLTRB(32, 8, 32, 40),
       children: [
-        Text(tr('Neues Stück', 'New piece'), style: theme.textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(
-          tr('4/4 · C-Dur · ♩ = 100 · 16 Takte', '4/4 · C major · ♩ = 100 · 16 bars'),
-          style: TextStyle(color: c.muted, fontSize: 13),
+        _heading(
+          context,
+          tr('Neues Stück', 'New piece'),
+          tr('4/4, C-Dur, ♩ = 100, 16 Takte', '4/4, C major, ♩ = 100, 16 bars'),
         ),
         const SizedBox(height: 12),
         Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: 16,
+          runSpacing: 16,
           children: [
-            for (final (tile, title, sub, onTap) in presets)
-              _PresetCard(tile: tile, title: title, subtitle: sub, onTap: onTap),
-            _PresetCard(
-              tile: const GlyphTile(icon: Icons.tune_rounded),
-              title: tr('Eigene', 'Custom'),
-              subtitle: tr('Taktart, Tonart, Tempo …', 'Time, key, tempo …'),
-              onTap: _custom,
+            _PresetStrip(
+              items: [
+                for (final (tile, title, sub, onTap) in presets) (tile, title, sub, onTap),
+                (
+                  const GlyphTile(icon: Icons.tune_rounded),
+                  tr('Eigene', 'Custom'),
+                  tr('Taktart, Tonart, Tempo', 'Time, key, tempo'),
+                  _custom,
+                ),
+              ],
             ),
-            _PresetCard(
-              tile: const GlyphTile(icon: Icons.school_outlined),
-              title: tr('Arbeitsblatt', 'Worksheet'),
-              subtitle: tr('Tonleiter, Akkorde, leeres Blatt', 'Scale, chords, blank sheet'),
-              onTap: _worksheet,
+            _PresetStrip(
+              items: [
+                (
+                  const GlyphTile(icon: Icons.school_outlined),
+                  tr('Arbeitsblatt', 'Worksheet'),
+                  tr('Tonleiter, Akkorde, leeres Blatt', 'Scale, chords, blank sheet'),
+                  _worksheet,
+                ),
+              ],
+              cellWidth: 220,
             ),
           ],
         ),
-        const SizedBox(height: 28),
-        Text(tr('Beispiele', 'Examples'), style: theme.textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(
+        const SizedBox(height: 40),
+        _heading(
+          context,
+          tr('Beispiele', 'Examples'),
           tr(
             'Zum Ausprobieren und Weiterschreiben. Das Beispiel öffnet sich als Entwurf.',
             'To try out and build on. The example opens as a draft.',
           ),
-          style: TextStyle(color: c.muted, fontSize: 13),
         ),
         const SizedBox(height: 12),
         Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: 16,
+          runSpacing: 16,
           children: [
-            _PresetCard(
-              tile: const GlyphTile(icon: Icons.wb_sunny_outlined),
-              title: 'Sonntagmorgen',
-              subtitle: tr('Gitarren-Band · 5 Spuren', 'Guitar band · 5 tracks'),
-              onTap: () => _example('sonntagmorgen.scrivi'),
-            ),
-            _PresetCard(
-              tile: const GlyphTile(icon: Icons.celebration_outlined),
-              title: tr('Ode an die Freude', 'Ode to Joy'),
-              subtitle: tr('Orchester · Beethoven', 'Orchestra · Beethoven'),
-              onTap: () => _example('ode_an_die_freude.scrivi'),
-            ),
-            _PresetCard(
-              tile: const GlyphTile(icon: Icons.air_rounded),
-              title: 'Wüstenwind',
-              subtitle: tr('Latin-Jazz mit Swing', 'Latin jazz with swing'),
-              onTap: () => _example('wuestenwind.scrivi'),
-            ),
-            _PresetCard(
-              tile: const GlyphTile(icon: Icons.nights_stay_outlined),
-              title: tr('Blaue Stunde', 'Blue Hour'),
-              subtitle: tr('Jazz-Leadsheet · Swing', 'Jazz lead sheet · swing'),
-              onTap: () => _example('blaue_stunde.scrivi'),
-            ),
-            _PresetCard(
-              tile: const GlyphTile(icon: Icons.library_music_outlined),
+            for (final (asset, title, kind, more) in examples)
+              _ExampleCard(asset: asset, title: title, subtitle: '$kind, $more', onTap: () => _example(asset)),
+            _ExampleCard(
+              asset: 'honeysuckle_rose.scrivi',
               title: tr('Jazz-Klassiker', 'Jazz classics'),
               subtitle: tr(
-                'Gemeinfrei · ${_classicPieces.length} Stücke',
-                'Public domain · ${_classicPieces.length} pieces',
+                '${_classicPieces.length} gemeinfreie Stücke',
+                '${_classicPieces.length} public-domain pieces',
               ),
+              stacked: true,
               onTap: _classics,
             ),
           ],
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: 40),
         Row(
           children: [
-            Expanded(child: Text(tr('Zuletzt geöffnet', 'Recently opened'), style: theme.textTheme.titleMedium)),
+            Expanded(child: _heading(context, tr('Zuletzt geöffnet', 'Recently opened'), null)),
             if (recent.entries.length > 8)
               SizedBox(
                 width: 260,
@@ -429,7 +429,7 @@ class _StartScreenState extends State<StartScreen> {
                   controller: _search,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: tr('Suchen …', 'Search …'),
+                    hintText: tr('Suchen', 'Search'),
                     prefixIcon: const Icon(Icons.search, size: 18),
                     isDense: true,
                   ),
@@ -458,16 +458,16 @@ class _StartScreenState extends State<StartScreen> {
         else
           LayoutBuilder(
             builder: (context, box) {
-              final cols = (box.maxWidth / 230).floor().clamp(1, 8);
+              final cols = (box.maxWidth / 300).floor().clamp(1, 8);
               return GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: entries.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.92,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 16,
+                  childAspectRatio: 0.95,
                 ),
                 itemBuilder: (context, i) {
                   final e = entries[i];
@@ -484,40 +484,57 @@ class _StartScreenState extends State<StartScreen> {
       ],
     );
 
-    return Scaffold(
-      body: SafeArea(
-        child: DropTarget(
-          onDragEntered: (_) => setState(() => _dragging = true),
-          onDragExited: (_) => setState(() => _dragging = false),
-          onDragDone: (d) {
-            setState(() => _dragging = false);
-            final f = d.files.map((x) => x.path).where(ScoreFiles.isReadable).firstOrNull;
-            if (f != null) _open(f);
-          },
-          child: Stack(
-            children: [
-              Column(
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.keyO, control: true): _openDialog},
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          body: SafeArea(
+            child: DropTarget(
+              onDragEntered: (_) => setState(() => _dragging = true),
+              onDragExited: (_) => setState(() => _dragging = false),
+              onDragDone: (d) {
+                setState(() => _dragging = false);
+                final f = d.files.map((x) => x.path).where(ScoreFiles.isReadable).firstOrNull;
+                if (f != null) _open(f);
+              },
+              child: Stack(
                 children: [
-                  header,
-                  Expanded(child: body),
+                  Column(
+                    children: [
+                      header,
+                      Expanded(child: body),
+                    ],
+                  ),
+                  if (_dragging)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Container(
+                          color: theme.colorScheme.primary.withAlpha(30),
+                          alignment: Alignment.center,
+                          child: Text(tr('Loslassen zum Öffnen', 'Drop to open'), style: theme.textTheme.titleLarge),
+                        ),
+                      ),
+                    ),
                 ],
               ),
-              if (_dragging)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Container(
-                      color: theme.colorScheme.primary.withAlpha(30),
-                      alignment: Alignment.center,
-                      child: Text(tr('Loslassen zum Öffnen', 'Drop to open'), style: theme.textTheme.titleLarge),
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+Widget _heading(BuildContext context, String title, String? sub) {
+  final c = context.scrivi;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 19)),
+      if (sub != null) ...[const SizedBox(height: 4), Text(sub, style: TextStyle(color: c.muted, fontSize: 13))],
+    ],
+  );
 }
 
 /// Ein gemeinfreier Klassiker unter `assets/examples/`.
@@ -545,43 +562,173 @@ const _classicPieces = [
   _Classic('maple_leaf_rag.scrivi', 'Maple Leaf Rag', 'Scott Joplin', '1899', piano: true),
 ];
 
-class _PresetCard extends StatelessWidget {
-  const _PresetCard({required this.tile, required this.title, required this.subtitle, required this.onTap});
-  final GlyphTile tile;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+/// Vorlagen als eine Leiste: Felder nebeneinander, durch feine Linien getrennt.
+class _PresetStrip extends StatelessWidget {
+  const _PresetStrip({required this.items, this.cellWidth = 176});
+  final List<(GlyphTile, String, String, VoidCallback)> items;
+  final double cellWidth;
 
   @override
   Widget build(BuildContext context) {
     final c = context.scrivi;
-    return SizedBox(
-      width: 190,
-      height: 132,
-      child: Material(
+    return Container(
+      decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) VerticalDivider(width: 1, thickness: 1, color: c.line),
+              _cell(context, items[i]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(BuildContext context, (GlyphTile, String, String, VoidCallback) item) {
+    final c = context.scrivi;
+    final (tile, title, sub, onTap) = item;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: cellWidth,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                tile,
-                const Spacer(),
+                GlyphTile(
+                  glyphs: tile.glyphs,
+                  icon: tile.icon,
+                  label: tile.label,
+                  eighthNote: tile.eighthNote,
+                  size: 48,
+                ),
+                const SizedBox(height: 16),
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  subtitle,
+                  sub,
                   style: TextStyle(color: c.muted, fontSize: 12.5),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Beispiel mit seiner ersten Notenzeile als Bild. [stacked]: mehrere Stücke (Blätter dahinter).
+class _ExampleCard extends StatelessWidget {
+  const _ExampleCard({
+    required this.asset,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.stacked = false,
+  });
+  final String asset;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool stacked;
+
+  static const width = 264.0;
+  static const paperHeight = 88.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.scrivi;
+    final paper = ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: paperHeight,
+        color: Colors.white,
+        child: FutureBuilder<ui.Image?>(
+          future: ExamplePreviews.firstLine(asset),
+          builder: (context, snap) {
+            final img = snap.data;
+            if (img == null) return const SizedBox.expand();
+            return RawImage(image: img, fit: BoxFit.cover, alignment: Alignment.centerLeft);
+          },
+        ),
+      ),
+    );
+    return SizedBox(
+      width: width,
+      child: Material(
+        color: c.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (stacked)
+                  SizedBox(
+                    height: paperHeight,
+                    child: Stack(
+                      children: [
+                        for (final (dx, a) in const [(12.0, 70), (6.0, 140)])
+                          Positioned(
+                            left: dx,
+                            right: dx,
+                            top: 0,
+                            height: paperHeight - 12 + dx,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white.withAlpha(a),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
+                        Positioned(left: 0, right: 0, top: 12, bottom: 0, child: paper),
+                      ],
+                    ),
+                  )
+                else
+                  paper,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 2),
+                  child: Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    subtitle,
+                    style: TextStyle(color: c.muted, fontSize: 12.5),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -605,7 +752,7 @@ class _RecentCard extends StatelessWidget {
     final theme = Theme.of(context);
     final exists = recent.exists(entry);
     final where = entry.draft
-        ? tr('Entwurf · nicht gespeichert', 'Draft · not saved')
+        ? tr('nicht gespeichert', 'not saved')
         : (exists ? p.basename(p.dirname(entry.path)) : tr('Datei nicht gefunden', 'File not found'));
     return Opacity(
       opacity: exists ? 1 : 0.5,
@@ -650,20 +797,42 @@ class _RecentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      entry.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            entry.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        if (entry.draft) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              tr('Entwurf', 'Draft'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: theme.colorScheme.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      entry.artist.isEmpty ? where : '${entry.artist} · $where',
+                      entry.artist.isEmpty ? where : '${entry.artist}, $where',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: entry.draft ? theme.colorScheme.primary : c.muted,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
                     ),
                   ],
                 ),

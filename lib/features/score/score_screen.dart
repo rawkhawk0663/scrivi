@@ -1911,7 +1911,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       children: [
         if (showTools) ...[
           SizedBox(
-            width: 4 * ToolButton.size + 3 * 4 + 20 + 2 * ToolButton.size + 8,
+            width: ToolButton.panelWidth,
             child: ToolPanel(
               host: this,
               open: open,
@@ -2023,8 +2023,11 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
       mouseOnly: true,
       doubleTapMaximizes: false,
       child: Container(
-        height: 60,
-        color: c.background,
+        height: 56,
+        decoration: BoxDecoration(
+          color: c.background,
+          border: Border(bottom: BorderSide(color: c.line)),
+        ),
         padding: EdgeInsets.only(left: 6, right: hasWindowButtons ? windowButtonsWidth : 6),
         child: LayoutBuilder(
           builder: (context, box) {
@@ -2046,6 +2049,7 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
                         label: Text(tr('Layout', 'Layout')),
                       )
                     : OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(side: BorderSide(color: scheme.primary.withAlpha(140))),
                         onPressed: () => _setLayoutMode(true),
                         icon: const Icon(Icons.open_with_rounded, size: 18),
                         label: Text(tr('Layout', 'Layout')),
@@ -2120,17 +2124,31 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
                 ListenableBuilder(
                   listenable: p,
                   builder: (context, _) => SizedBox(
-                    width: 38,
-                    height: 38,
+                    width: 34,
+                    height: 34,
                     child: p.preparing
                         ? const Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 3))
-                        : IconButton.filled(
-                            tooltip: p.playing
+                        : Tooltip(
+                            message: p.playing
                                 ? tr('Anhalten  (Leertaste)', 'Pause  (Space)')
                                 : tr('Abspielen ab Cursor  (Leertaste)', 'Play from cursor  (Space)'),
-                            padding: EdgeInsets.zero,
-                            icon: Icon(p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 26),
-                            onPressed: _togglePlay,
+                            child: Material(
+                              shape: const CircleBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: Ink(
+                                decoration: BoxDecoration(
+                                  gradient: c.gradient(c.brand, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                                ),
+                                child: InkWell(
+                                  onTap: _togglePlay,
+                                  child: Icon(
+                                    p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                    size: 24,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                   ),
                 ),
@@ -2273,15 +2291,32 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
-              child: Text('${_track + 1}. ${_trackName(_track)}', style: strong, overflow: TextOverflow.ellipsis),
+              child: Text(
+                _trackName(_track),
+                style: strong.copyWith(fontWeight: FontWeight.w500),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             if (score.tracks.length > 1) Icon(Icons.arrow_drop_down, size: 18, color: c.muted),
           ],
         );
+        final sep = Container(width: 1, height: 20, color: c.line, margin: const EdgeInsets.symmetric(horizontal: 12));
+        final trackPicker = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: trackColor(_track), shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Flexible(child: trackLabel),
+          ],
+        );
         return Container(
-          constraints: BoxConstraints(maxWidth: compact ? 330 : 480),
-          height: 48,
-          padding: const EdgeInsets.fromLTRB(4, 0, 14, 0),
+          constraints: BoxConstraints(maxWidth: compact ? 360 : 640),
+          height: 44,
+          padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
           decoration: BoxDecoration(
             color: c.card,
             borderRadius: BorderRadius.circular(12),
@@ -2290,44 +2325,57 @@ class _ScoreScreenState extends State<ScoreScreen> implements ToolHost, ScoreTab
           child: Row(
             children: [
               ...controls,
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(width: 12),
+              Text.rich(
+                TextSpan(
                   children: [
-                    score.tracks.length > 1
-                        ? PopupMenuButton<int>(
-                            tooltip: tr('Spur wählen', 'Choose track'),
-                            initialValue: _track,
-                            onSelected: _selectTrack,
-                            itemBuilder: (context) => [
-                              for (var i = 0; i < score.tracks.length; i++)
-                                PopupMenuItem(value: i, child: Text('${i + 1}. ${_trackName(i)}')),
-                            ],
-                            child: trackLabel,
-                          )
-                        : trackLabel,
-                    Text(
-                      '${tr('Takt', 'Bar')} ${score.barNumber(bar)} / ${score.barNumber(score.masterBars.length - 1)}'
-                      '${(_editor?.voice ?? 0) > 0 ? ' · ${tr('Stimme', 'Voice')} ${_editor!.voice + 1}' : ''}',
-                      style: muted,
+                    TextSpan(text: '${tr('Takt', 'Bar')} ', style: muted),
+                    TextSpan(
+                      text: '${score.barNumber(bar)}',
+                      style: strong.copyWith(fontSize: 17, fontWeight: FontWeight.w500),
                     ),
+                    TextSpan(text: ' / ${score.barNumber(score.masterBars.length - 1)}', style: muted),
+                    if ((_editor?.voice ?? 0) > 0)
+                      TextSpan(text: '   ${tr('Stimme', 'Voice')} ${_editor!.voice + 1}', style: muted),
                   ],
                 ),
               ),
-              if (!compact)
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('${formatTime(p.position.value)} / ${formatTime(p.plan.duration)}', style: strong),
-                    Text(
-                      '♩ = ${bpm.round()} · ${mb.time.beats}/${mb.time.beatType} · ${keyName(mb.key)}',
-                      style: muted,
-                    ),
-                  ],
+              if (!compact) ...[
+                const SizedBox(width: 16),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: formatTime(p.position.value),
+                        style: strong.copyWith(fontWeight: FontWeight.w400),
+                      ),
+                      TextSpan(text: ' / ${formatTime(p.plan.duration)}', style: muted),
+                    ],
+                  ),
                 ),
+              ],
+              sep,
+              Flexible(
+                child: score.tracks.length > 1
+                    ? PopupMenuButton<int>(
+                        tooltip: tr('Spur wählen', 'Choose track'),
+                        initialValue: _track,
+                        onSelected: _selectTrack,
+                        itemBuilder: (context) => [
+                          for (var i = 0; i < score.tracks.length; i++)
+                            PopupMenuItem(value: i, child: Text('${i + 1}. ${_trackName(i)}')),
+                        ],
+                        child: trackPicker,
+                      )
+                    : trackPicker,
+              ),
+              if (!compact) ...[
+                const SizedBox(width: 16),
+                Text(
+                  '♩ = ${bpm.round()}   ${mb.time.beats}/${mb.time.beatType}   ${keyName(mb.key)}',
+                  style: muted.copyWith(fontSize: 13),
+                ),
+              ],
             ],
           ),
         );

@@ -1457,7 +1457,7 @@ class _ToolPanelState extends State<ToolPanel> {
     return Material(
       color: c.card,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
         children: [
           SizedBox(
             height: 36,
@@ -1466,7 +1466,7 @@ class _ToolPanelState extends State<ToolPanel> {
               onChanged: (_) => setState(() {}),
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
-                hintText: tr('Werkzeug suchen …', 'Find a tool …'),
+                hintText: tr('Werkzeug suchen', 'Find a tool'),
                 prefixIcon: const Icon(Icons.search, size: 18),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -1485,35 +1485,109 @@ class _ToolPanelState extends State<ToolPanel> {
 
   List<Widget> _group(BuildContext context, ToolGroup g, List<ToolDef> tools, String q) {
     final c = context.scrivi;
+    final scheme = Theme.of(context).colorScheme;
     final open = q.isNotEmpty || widget.open.contains(g);
+    // Die Stimmen stehen ohne Suche klein in der Kopfzeile von „Noten“.
+    final voices = q.isEmpty
+        ? [
+            for (final t in tools)
+              if (t.id.startsWith('voice-')) t,
+          ]
+        : const <ToolDef>[];
+    final grid = [
+      for (final t in tools)
+        if (!voices.contains(t)) t,
+    ];
     return [
-      const SizedBox(height: 10),
-      InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: q.isEmpty ? () => widget.onToggleGroup(g) : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-          child: Row(
-            children: [
-              Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 18, color: c.muted),
-              const SizedBox(width: 4),
-              Text(
-                g.label.toUpperCase(),
-                style: TextStyle(fontSize: 11, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: c.muted),
+      SizedBox(height: open ? 16 : 4),
+      SizedBox(
+        height: 32,
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: q.isEmpty ? () => widget.onToggleGroup(g) : null,
+                child: Row(
+                  children: [
+                    Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 18, color: c.muted),
+                    const SizedBox(width: 6),
+                    Text(
+                      g.label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: open ? scheme.onSurface : c.muted,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (!open)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Text(
+                          '${tools.length}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: c.muted,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
+            ),
+            if (open && voices.isNotEmpty) ...[
+              Text(tr('Stimme', 'Voice'), style: TextStyle(fontSize: 12, color: c.muted)),
+              const SizedBox(width: 6),
+              for (final v in voices) _VoiceDot(tool: v, host: widget.host),
             ],
-          ),
+          ],
         ),
       ),
       if (open) ...[
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [for (final t in tools) ToolButton(tool: t, host: widget.host)],
+          spacing: ToolButton.gap,
+          runSpacing: ToolButton.gap,
+          children: [for (final t in grid) ToolButton(tool: t, host: widget.host)],
         ),
       ],
     ];
+  }
+}
+
+/// Kleiner Knopf für eine Stimme (1–4) in der Kopfzeile der Gruppe „Noten“.
+class _VoiceDot extends StatelessWidget {
+  const _VoiceDot({required this.tool, required this.host});
+  final ToolDef tool;
+  final ToolHost host;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = context.scrivi;
+    final active = tool.active?.call(host.editor) ?? false;
+    final label = tool.look is TextLook ? (tool.look as TextLook).text : tool.id.substring(6);
+    return Tooltip(
+      message: tool.tooltip,
+      waitDuration: const Duration(milliseconds: 150),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => tool.run(host),
+        child: Container(
+          width: 22,
+          height: 22,
+          margin: const EdgeInsets.only(left: 2),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: active ? scheme.primary : null, borderRadius: BorderRadius.circular(6)),
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: active ? scheme.onPrimary : c.muted),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1523,7 +1597,13 @@ class ToolButton extends StatelessWidget {
   final ToolDef tool;
   final ToolHost host;
 
-  static const size = 38.0;
+  static const size = 40.0;
+
+  /// Abstand zwischen den Knöpfen.
+  static const gap = 4.0;
+
+  /// Breite der Werkzeugspalte: fünf Knöpfe pro Reihe.
+  static const panelWidth = 5 * size + 4 * gap + 2 * 24;
 
   @override
   Widget build(BuildContext context) {
@@ -1564,14 +1644,14 @@ class ToolButton extends StatelessWidget {
       message: tool.tooltip,
       waitDuration: const Duration(milliseconds: 150),
       child: InkWell(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(8),
         onTap: enabled ? () => tool.run(host) : null,
         child: Container(
           width: size,
           height: size,
           decoration: BoxDecoration(
             color: active ? scheme.primary : c.cardHigh,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Center(child: child),
         ),

@@ -532,3 +532,10 @@ lokal zum Prüfen.
 - ✅ Schlüsselwechsel mitten im Stück (Werkzeug „Schlüssel“): Violin-, Gitarren-, Bass-, Alt- und Tenorschlüssel ab dem Cursor bzw. für die Auswahl, klein nach dem Taktstrich gezeichnet.
 - ✅ rit., accel. und a tempo: über die Auswahl oder ab dem Cursor bis zum Ende des nächsten Takts, mit Strichlinie; beim Abspielen und im MIDI wird es langsamer bzw. schneller (Stärke unter Eigenschaften → Takt).
 - ✅ Mehrtaktpausen in Einzelstimmen: leere Takte hintereinander als ein Balken mit Zahl (abschaltbar unter Seite einrichten); der Takt mit dem Cursor erscheint beim Schreiben einzeln.
+
+### Nachtrag 23.12.2026: Neues Aussehen, Version 0.2
+- ✅ Neue Anordnung nach dem Entwurf, mit den bisherigen Farben, Verläufen und dem Logo: Werkzeugspalte mit fünf Knöpfen pro Reihe und den Stimmen in der Kopfzeile „Noten“, ruhigere Überschriften, Anzeige oben mit grossem Takt, Abspielknopf im Verlauf, Griffbrett mit 15 Bünden.
+- ✅ Startseite: Vorlagen als eine Leiste, Beispiele mit ihrer ersten Notenzeile, grössere Vorschaubilder unter *Zuletzt geöffnet*.
+- ✅ Kein Aufblühen beim Antippen von Knöpfen.
+- ✅ Versionsnummer 0.2 (ab Build 71).
+

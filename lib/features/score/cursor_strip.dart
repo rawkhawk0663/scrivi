@@ -196,8 +196,8 @@ class _CursorStripState extends State<CursorStrip> {
           Icon(open ? Icons.expand_more_rounded : Icons.chevron_right_rounded, size: 18, color: c.muted),
           const SizedBox(width: 4),
           Text(
-            g.label.toUpperCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.8, color: c.muted),
+            g.label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.muted),
           ),
         ],
       ),

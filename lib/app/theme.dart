@@ -159,6 +159,9 @@ ThemeData buildScriviTheme(Brightness b) {
     textTheme: text,
     extensions: [c],
     visualDensity: VisualDensity.standard,
+    // Kein Aufblühen beim Antippen (Wunsch des Besitzers): Knöpfe zeigen nur
+    // eine ruhige Fläche beim Darüberfahren und Drücken.
+    splashFactory: NoSplash.splashFactory,
     // Langes Drücken mit Finger oder Stift ist überall der "Rechtsklick"
     // (Menüs, Favoriten entfernen …). Hinweise sollen ihn nicht abfangen; mit
     // der Maus erscheinen sie weiterhin beim Darüberfahren.

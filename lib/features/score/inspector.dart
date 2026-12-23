@@ -18,7 +18,7 @@ class Inspector extends StatelessWidget {
   final ScorePlayer? player;
   final Listenable cursorTick;
 
-  static const width = 264.0;
+  static const width = 272.0;
 
   @override
   Widget build(BuildContext context) {
@@ -196,23 +196,19 @@ class Inspector extends StatelessWidget {
   // ───────────────────────── Bausteine ─────────────────────────
 
   Widget _title(BuildContext context, String text, {Color? color}) {
-    final c = context.scrivi;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
       child: Row(
         children: [
           if (color != null) ...[
             Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
           ],
-          Text(
-            text.toUpperCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: c.muted),
-          ),
+          Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -223,11 +219,11 @@ class Inspector extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
             SizedBox(
-              width: 92,
+              width: 96,
               child: Text(label, style: TextStyle(fontSize: 13, color: c.muted)),
             ),
             Expanded(
@@ -235,10 +231,10 @@ class Inspector extends StatelessWidget {
                 value,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
               ),
             ),
-            if (onTap != null) Icon(action ?? Icons.chevron_right_rounded, size: 18, color: c.muted),
+            if (onTap != null) Icon(action ?? Icons.chevron_right_rounded, size: 16, color: c.muted),
           ],
         ),
       ),

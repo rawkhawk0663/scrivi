@@ -29,18 +29,25 @@ class GlyphTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.scrivi;
-    final color = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    // Zeichen im Markenverlauf auf einem ruhigen, leicht violetten Feld.
+    final paintChild = icon != null
+        ? Icon(icon, size: size * 0.5, color: Colors.white)
+        : CustomPaint(painter: _GlyphPainter(glyphs, label, Colors.white, c.muted, eighthNote));
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withAlpha(28),
-        borderRadius: BorderRadius.circular(size * 0.28),
-        border: Border.all(color: color.withAlpha(60)),
+        color: Color.alphaBlend(scheme.primary.withAlpha(24), c.cardHigh),
+        borderRadius: BorderRadius.circular(size * 0.22),
+        border: Border.all(color: scheme.primary.withAlpha(56)),
       ),
-      child: icon != null
-          ? Icon(icon, size: size * 0.5, color: color)
-          : CustomPaint(painter: _GlyphPainter(glyphs, label, color, c.muted, eighthNote)),
+      child: ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) =>
+            c.gradient(c.brand, begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(r),
+        child: SizedBox.expand(child: paintChild),
+      ),
     );
   }
 }

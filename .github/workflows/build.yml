@@ -12,11 +12,11 @@ env:
   FLUTTER_VERSION: "3.47.9"
   # Versionsnummer: VERSION_PREFIX + laufende Zahl. Die laufende Zahl ist die
   # Build-Nummer minus VERSION_START (die Build-Nummer, mit der dieser vordere
-  # Teil begann), also v0.1.0, v0.1.1 … Für einen neuen vorderen Teil beide
+  # Teil begann), also v0.2.0, v0.2.1 … (0.1 lief von Build 1 bis 70). Für einen neuen vorderen Teil beide
   # Werte umstellen (VERSION_START = Nummer des nächsten Builds). Die Update-
   # Suche vergleicht alle drei Teile; Android zählt mit der Build-Nummer.
-  VERSION_PREFIX: "0.1"
-  VERSION_START: "1"
+  VERSION_PREFIX: "0.2"
+  VERSION_START: "71"
 
 concurrency:
   group: build-${{ github.ref }}
